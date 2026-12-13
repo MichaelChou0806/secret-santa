@@ -77,7 +77,7 @@ function sendAssignmentEmail_(giver, receiver, info, link) {
 
 function sendLinkEmail_(p, token) {
   var info = publicEventInfo_(getSettings());
-  mail_(p.email, '🔑 ' + info.name + '：你的專屬連結', 'link', {
+  mail_(p.email, '🔑 ' + info.name + '：回到你的交換禮物頁面', 'link', {
     info: info, link: personLink_(token), name: p.name
   });
 }

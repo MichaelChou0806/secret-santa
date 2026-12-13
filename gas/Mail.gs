@@ -16,11 +16,25 @@ function mail_(to, subject, kind, data) {
   var t = HtmlService.createTemplateFromFile('MailTemplate');
   t.kind = kind;
   t.d = data;
-  // 一定要同時附純文字版：實測只有 HTML 的 MailApp 信會被部分 Gmail 信箱直接丟掉（連垃圾郵件都沒有）
-  MailApp.sendEmail({
-    to: to, subject: subject, name: SENDER_NAME,
-    body: mailText_(kind, data),
-    htmlBody: t.evaluate().getContent()
+  // 實測（2026-12-14，測試信箱 mochou0721）：
+  //  - MailApp 寄的信，部分 Gmail 信箱會直接丟掉（收件匣、垃圾郵件、垃圾桶都找不到，也沒有退信）
+  //  - 改用 GmailApp（跟在 Gmail 網頁上寄信同一條路）就收得到
+  //  - GmailApp 會把表情符號弄成亂碼：主旨與純文字拿掉，HTML 改成 &#x...; 實體
+  GmailApp.sendEmail(to, noEmoji_(subject), noEmoji_(mailText_(kind, data)), {
+    htmlBody: emojiToEntities_(t.evaluate().getContent()),
+    name: SENDER_NAME
+  });
+}
+
+/** 去掉 BMP 以外的字元（表情符號），順便整理多餘空白 */
+function noEmoji_(s) {
+  return String(s).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').replace(/[ \t]{2,}/g, ' ').replace(/^ +| +$/gm, '');
+}
+
+/** 表情符號改成 HTML 數字實體，信件裡照樣顯示 */
+function emojiToEntities_(html) {
+  return String(html).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function (c) {
+    return '&#x' + c.codePointAt(0).toString(16).toUpperCase() + ';';
   });
 }
 

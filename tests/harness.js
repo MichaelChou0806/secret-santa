@@ -56,7 +56,12 @@ const ctx = {
   },
   Session: { getScriptTimeZone: () => 'Asia/Taipei' },
   Logger: { log() {} },
-  MailApp: { sendEmail: m => { if (!m.body) throw new Error('信件缺少純文字版 body'); mails.push(m); } },
+  MailApp: { sendEmail: () => { throw new Error('請用 GmailApp 寄信（MailApp 的信會被部分 Gmail 丟掉）'); } },
+  GmailApp: { sendEmail: (to, subject, body, opt) => {
+    if (!body) throw new Error('信件缺少純文字版 body');
+    if (/[\uD800-\uDFFF]/.test(subject + body + opt.htmlBody)) throw new Error('信件裡不能有原始表情符號（GmailApp 會變亂碼）');
+    mails.push({ to, subject, body, htmlBody: opt.htmlBody, name: opt.name });
+  } },
   ScriptApp: {
     getProjectTriggers: () => triggers,
     deleteTrigger: t => { triggers = triggers.filter(x => x !== t); },

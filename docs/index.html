@@ -87,7 +87,7 @@
     try {
       const r = await api('resend', { id: b.dataset.id });
       box.innerHTML = '<div class="ok-box">' + (r.again ? '剛剛已經寄過了，' : '已寄出！') +
-        '請到 <b>' + esc(r.sentTo) + '</b> 收信 📬</div>';
+        '請到 <b>' + esc(r.sentTo) + '</b> 收信 📬<br><small>沒看到的話，請看看垃圾郵件或「促銷內容」。</small></div>';
     } catch (e) { box.innerHTML = '<div class="error">' + esc(e.message) + '</div>'; }
   }
 

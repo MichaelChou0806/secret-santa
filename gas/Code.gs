@@ -78,12 +78,12 @@ function apiResend(id) {
     var p = personById_(id);
     var now = new Date();
     if (p.linkSent instanceof Date && now - p.linkSent < RESEND_MINUTES * 60000) {
-      return { sentTo: maskEmail(p.email), again: true };
+      return { sentTo: p.email, again: true };
     }
     var token = ensureToken_(p);
     sendLinkEmail_(p, token);
     setPersonField_(p.row, '連結寄出', now);
-    return { sentTo: maskEmail(p.email) };
+    return { sentTo: p.email };
   } finally {
     lock.releaseLock();
   }

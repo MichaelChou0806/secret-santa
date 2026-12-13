@@ -120,7 +120,7 @@ let rs = ok({ action: 'resend', id: idB });
 assert.ok(rs.again, '剛開放時寄過任務信，3 分鐘內不重寄');
 sheets['參加者'].getRange(idB, G.PEOPLE_COLS.indexOf('連結寄出') + 1).setValue(new Date(Date.now() - 600000));
 rs = ok({ action: 'resend', id: idB });
-assert.strictEqual(rs.sentTo, 'b•@x.com');
+assert.strictEqual(rs.sentTo, 'b@x.com');
 assert.strictEqual(mails.length, 1);
 assert.strictEqual(mails[0].to, 'b@x.com');
 assert.ok(mails[0].htmlBody.includes('#t=' + tokenOf('b@x.com')));

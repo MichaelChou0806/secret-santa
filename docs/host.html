@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>主持人 🎁</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎅</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+    .stat { background: var(--cream); border-radius: 14px; padding: 10px 4px; text-align: center; }
+    .stat b { display: block; font-size: 24px; color: var(--berry); font-family: 'Fredoka', sans-serif; }
+    .stat span { font-size: 12px; color: var(--soft); font-weight: 700; }
+    .status { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; margin-left: 6px; vertical-align: middle; }
+    .st-準備中 { background: var(--line); color: var(--soft); }
+    .st-已抽籤 { background: #FCEFD3; color: #A2741C; }
+    .st-已開放 { background: var(--pine-soft); color: var(--pine); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .copy { display: flex; gap: 8px; }
+    .copy input { flex: 1; min-width: 0; font-size: 13px; }
+    .ring li { padding: 8px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; align-items: center; }
+    .ring { list-style: none; padding: 0; margin: 10px 0 0; }
+    .ring .seed { font-size: 12px; color: var(--soft); background: var(--cream); border-radius: 8px; padding: 2px 6px; min-width: 44px; text-align: center; }
+    .ring .arrow { color: var(--berry); font-weight: 800; }
+    .warn { background: var(--berry-soft); color: var(--berry); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 14px; margin-top: 8px; }
+    .act { display: grid; gap: 10px; margin-top: 10px; }
+    .act p { margin: 2px 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero"><div id="gift"></div><p class="muted" style="margin:4px 0 0;font-weight:800;color:var(--pine)">主持人專用</p><h1 id="title">交換禮物</h1></header>
+    <main id="app"></main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script>
+  /* 主持人頁：只有知道主持人金鑰的人能用。金鑰放在網址 #key=，存在這台裝置。 */
+  const KEY_NAME = 'santaHostKey';
+  const fromLink = hashParam('key');
+  if (fromLink) { localStorage.setItem(KEY_NAME, fromLink); clearHash(); }
+  const key = localStorage.getItem(KEY_NAME) || '';
+  const app = document.getElementById('app');
+  document.getElementById('gift').innerHTML = GIFT_SVG;
+  snow();
+
+  if (!key) app.innerHTML = '<div class="card center"><h2>這頁只給主持人</h2><p class="muted">請用含有主持人金鑰的網址打開。</p></div>';
+  else refresh();
+
+  async function refresh() {
+    app.innerHTML = LOADING;
+    try { render(await api('hostState', { key: key })); }
+    catch (e) {
+      app.innerHTML = '<div class="card center"><div class="big-emoji">🔒</div><p>' + esc(e.message) + '</p></div>';
+      if (/金鑰/.test(e.message)) localStorage.removeItem(KEY_NAME);
+    }
+  }
+
+  function render(s) {
+    document.getElementById('title').textContent = s.info.name;
+    const st = s.info.status;
+    const p = s.preview;
+    const ringHtml = p.problems.length
+      ? p.problems.map(x => '<div class="warn">' + esc(x) + '</div>').join('')
+      : '<ol class="ring">' + p.ring.map(r => '<li><span class="seed">' + esc(r.seed) + '</span><b>' + esc(r.giver) +
+          '</b><span class="arrow">→</span>' + esc(r.receiver) + '</li>').join('') + '</ol>' +
+        p.violations.map(v => '<div class="warn">⚠ 違反避開名單：' + esc(v) + '</div>').join('');
+
+    app.innerHTML =
+      '<div class="card"><h2>狀態<span class="status st-' + esc(st) + '">' + esc(st) + '</span></h2>' +
+        '<div class="stats">' +
+          stat(s.count, '參加') + stat(s.joined, '已登入') + stat(s.withWishes, '寫了願望') + stat(s.messages, '悄悄話') +
+        '</div>' +
+        '<p class="muted" style="margin:0 0 6px">參加者網址（貼到群組）</p>' +
+        '<div class="copy"><input class="in" readonly value="' + esc(s.links.url) + '"><button class="btn soft small" id="copy">複製</button></div>' +
+        '<div class="row" style="margin-top:12px">' +
+          '<a class="btn line small" href="draw.html#key=' + encodeURIComponent(key) + '" target="_blank">🎲 抽籤頁</a>' +
+          '<a class="btn line small" href="' + esc(s.sheetUrl) + '" target="_blank">📄 試算表</a>' +
+          '<button class="btn line small" id="refresh">↻ 重新整理</button>' +
+        '</div></div>' +
+
+      '<div class="card"><h2>🔒 誰送誰（只有你看得到）</h2>' +
+        '<p class="muted" style="margin:0">依 Seed 由小到大排，每人送給下一位，最後一位送給第一位。想調整就到試算表改 Seed，再按重新整理。</p>' +
+        ringHtml +
+        (s.newcomers && st !== '已開放' && s.newcomers < s.count ? '<button class="btn soft small" id="seedNew" style="margin-top:12px">替新加入的 ' + s.newcomers + ' 人加 Seed</button>' : '') +
+      '</div>' +
+
+      '<div class="card"><h2>動作</h2><div class="act">' +
+        (st === '已抽籤' ? '<button class="btn block" data-op="open">🎁 開放（寄任務信給大家）</button><p class="muted">開放後配對就鎖定，每個人會收到任務信和專屬連結。</p>' : '') +
+        (st === '已開放' ? '<button class="btn soft block" data-op="sendNow">📨 立即寄出待寄的通知</button><p class="muted">願望與悄悄話的通知平常每 10 分鐘自動寄一次。</p>' +
+          '<button class="btn line block" data-op="unlock">⏸ 暫停（要改配對或加人時）</button><p class="muted">暫停後改好 Seed 再按開放，只有對象改變的人會收到新的任務信。</p>' : '') +
+        (st === '準備中' ? '<p class="muted">先到試算表「參加者」填好名字和 Email，再打開抽籤頁按抽籤。</p>' : '') +
+      '</div><div class="error" id="err"></div></div>';
+
+    document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(s.links.url); toast('已複製'); };
+    document.getElementById('refresh').onclick = refresh;
+    const sn = document.getElementById('seedNew');
+    if (sn) sn.onclick = () => act('seedNew', sn);
+    app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => act(b.dataset.op, b));
+  }
+
+  function stat(n, label) { return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>'; }
+
+  async function act(op, btn) {
+    const ask = { open: '確定要開放嗎？會寄任務信給每個人。', unlock: '確定要暫停嗎？大家會暫時看到「還沒開始」。' }[op];
+    if (ask && !confirm(ask)) return;
+    btn.disabled = true;
+    try { toast(await api('hostAction', { key: key, op: op })); await refresh(); }
+    catch (e) { document.getElementById('err').textContent = e.message; btn.disabled = false; }
+  }
+  </script>
+</body>
+</html>

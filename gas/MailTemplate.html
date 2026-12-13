@@ -1,0 +1,74 @@
+<!-- 信件範本：信箱不支援外部 CSS，全部用行內樣式與表格排版。kind：assignment / wishlist / link / message -->
+<div style="background:#FFF6EC;padding:28px 12px;font-family:'PingFang TC','Microsoft JhengHei','Noto Sans TC',Arial,sans-serif;color:#4A3B35;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:22px;">
+    <tr><td style="padding:30px 30px 8px;text-align:center;">
+      <div style="font-size:40px;line-height:1;"><?= kind === 'message' ? '💌' : kind === 'link' ? '🔑' : '🎁' ?></div>
+      <div style="font-size:14px;color:#3E7C5B;margin-top:10px;font-weight:700;"><?= d.info.name ?></div>
+    </td></tr>
+
+    <? if (kind === 'assignment') { ?>
+    <tr><td style="padding:8px 30px 0;text-align:center;">
+      <div style="font-size:16px;"><?= d.giverName ?>，你要幫這位準備禮物：</div>
+      <div style="font-size:32px;font-weight:800;color:#C8504B;margin:10px 0 6px;"><?= d.receiverName ?></div>
+      <div style="font-size:14px;color:#8A7A72;">噓，要保密喔 🤫</div>
+    </td></tr>
+    <? } else if (kind === 'wishlist') { ?>
+    <tr><td style="padding:8px 30px 0;text-align:center;font-size:16px;">
+      <?= d.giverName ?>，<b><?= d.receiverName ?></b> 更新了願望清單
+    </td></tr>
+    <? } else if (kind === 'link') { ?>
+    <tr><td style="padding:8px 30px 0;text-align:center;font-size:16px;">
+      <?= d.name ?>，這是你的專屬連結。點下面的按鈕就能進入自己的頁面。
+    </td></tr>
+    <? } else if (kind === 'message') { ?>
+    <tr><td style="padding:8px 30px 0;font-size:16px;text-align:center;"><?= d.name ?>，你有新的悄悄話：</td></tr>
+    <tr><td style="padding:14px 30px 0;">
+      <? for (var k = 0; k < d.items.length; k++) { ?>
+        <div style="background:#FFF6EC;border-radius:14px;padding:12px 14px;margin-bottom:8px;font-size:15px;">
+          <div style="font-size:13px;color:#8A7A72;font-weight:700;margin-bottom:4px;"><?= d.items[k].from ?></div>
+          <div style="white-space:pre-wrap;"><?= d.items[k].text ?></div>
+        </div>
+      <? } ?>
+    </td></tr>
+    <? } ?>
+
+    <? if (kind === 'assignment' || kind === 'wishlist') { ?>
+    <tr><td style="padding:22px 30px 4px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF6EC;border-radius:14px;">
+        <tr>
+          <? if (d.info.budget) { ?><td style="padding:12px 16px;font-size:14px;">💰 預算<br><b><?= d.info.budget ?></b></td><? } ?>
+          <? if (d.info.date) { ?><td style="padding:12px 16px;font-size:14px;">📅 交換日<br><b><?= d.info.date ?></b></td><? } ?>
+        </tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:18px 30px 6px;">
+      <div style="font-size:15px;font-weight:800;color:#3E7C5B;margin-bottom:10px;"><?= d.receiverName ?> 的願望</div>
+      <? if (!d.wishes.length) { ?>
+        <div style="font-size:14px;color:#8A7A72;background:#FAFAF7;border-radius:12px;padding:14px;">還沒寫願望。等對方寫了，會再寄信通知你。</div>
+      <? } ?>
+      <? for (var i = 0; i < d.wishes.length; i++) { var w = d.wishes[i]; ?>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #F1E4D8;border-radius:14px;margin-bottom:10px;">
+          <tr>
+            <? if (w.image) { ?>
+            <td width="92" style="padding:10px;vertical-align:top;"><img src="<?= w.image ?>" width="80" style="width:80px;height:80px;object-fit:cover;border-radius:10px;display:block;" alt=""></td>
+            <? } ?>
+            <td style="padding:12px 14px;vertical-align:top;font-size:14px;">
+              <div style="font-weight:800;font-size:15px;"><?= (i + 1) + '. ' + w.title ?></div>
+              <? if (w.note) { ?><div style="color:#6F625C;margin-top:4px;"><?= w.note ?></div><? } ?>
+              <? if (w.link) { ?><div style="margin-top:6px;"><a href="<?= w.link ?>" style="color:#C8504B;font-weight:700;text-decoration:none;">看連結 →</a></div><? } ?>
+            </td>
+          </tr>
+        </table>
+      <? } ?>
+    </td></tr>
+    <? } ?>
+
+    <tr><td style="padding:18px 30px 30px;text-align:center;">
+      <a href="<?= d.link ?>" style="display:inline-block;background:#C8504B;color:#FFFFFF;text-decoration:none;font-weight:800;padding:13px 28px;border-radius:999px;font-size:16px;"><?= kind === 'message' ? '回覆悄悄話' : '打開我的頁面' ?></a>
+      <? if (kind === 'assignment') { ?>
+      <div style="font-size:13px;color:#8A7A72;margin-top:14px;">也別忘了寫下自己的願望，還可以匿名傳悄悄話給對方。</div>
+      <? } ?>
+      <div style="font-size:12px;color:#B3A59C;margin-top:12px;">這是你的專屬連結，請不要轉傳給別人。</div>
+    </td></tr>
+  </table>
+</div>

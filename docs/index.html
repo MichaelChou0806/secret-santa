@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="robots" content="noindex">
+  <title>交換禮物 🎁</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero" id="hero"></header>
+    <main id="app"></main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script>
+  /* 參加者頁：專屬連結登入 → 我的願望 / 我的任務（含悄悄話） */
+  const TOKEN_KEY = 'santaToken';
+  const app = document.getElementById('app');
+  const hero = document.getElementById('hero');
+  let state = { tab: 'mission', wishes: [], dirty: false, data: null };
+
+  // 專屬連結：#t=xxxx → 存起來，然後把網址列清乾淨（避免截圖或分享時外流）
+  const fromLink = hashParam('t');
+  if (fromLink) { localStorage.setItem(TOKEN_KEY, fromLink); clearHash(); }
+  const token = () => localStorage.getItem(TOKEN_KEY) || '';
+
+  snow();
+  hero.innerHTML = heroHtml(null);
+  app.innerHTML = LOADING;
+  load();
+
+  async function load(quiet) {
+    try {
+      const d = await api('home', { token: token() });
+      state.data = d;
+      hero.innerHTML = heroHtml(d.info);
+      document.title = d.info.name + ' 🎁';
+      if (d.info.status !== '已開放') return renderNotOpen(d.info);
+      if (!d.me) {
+        if (d.badToken) localStorage.removeItem(TOKEN_KEY);
+        return renderLogin(d);
+      }
+      if (quiet && document.getElementById('pane')) {
+        // 背景更新：只重畫對話與分頁小紅點，不動正在編輯的願望
+        const k = state.tab === 'mission' ? 'mission' : 'angel';
+        drawChat(k);
+        markSeen(k);
+        const unread = unreadOf(d.me.chats);
+        app.querySelector('.tabs').innerHTML = tabBtn('mission', '🎯 我的任務', unread.mission) + tabBtn('wishes', '⭐ 我的願望', unread.angel);
+        app.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+        return;
+      }
+      if (!state.dirty) state.wishes = d.me.wishes.map(w => Object.assign({}, w));
+      render();
+    } catch (e) {
+      if (!quiet) app.innerHTML = '<div class="card center"><div class="big-emoji">😵</div><p>' + esc(e.message) + '</p>' +
+        '<button class="btn" onclick="location.reload()">再試一次</button></div>';
+    }
+  }
+
+  /* ---------- 還沒開始 ---------- */
+  function renderNotOpen(info) {
+    app.innerHTML = '<div class="card center"><div class="big-emoji">⏳</div><h2>還沒開始喔</h2>' +
+      '<p class="muted">抽完籤後，每個人都會收到一封信，<br>裡面有你的任務和專屬連結。</p></div>';
+  }
+
+  /* ---------- 沒有專屬連結 ---------- */
+  function renderLogin(d) {
+    app.innerHTML = '<div class="card center"><div class="big-emoji">📮</div>' +
+      '<h2>' + (d.badToken ? '這個連結已失效' : '請用信裡的連結打開') + '</h2>' +
+      '<p class="muted">每個人都有一條專屬連結，寄在任務信裡。<br>找不到信的話，點自己的名字，我們會重寄到你的信箱。</p>' +
+      '<div class="names">' + d.people.map(p =>
+        '<button class="name-btn" data-id="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      '<div id="sent"></div></div>';
+    app.querySelectorAll('.name-btn').forEach(b => b.onclick = () => resend(b));
+  }
+
+  async function resend(b) {
+    const box = document.getElementById('sent');
+    box.innerHTML = LOADING;
+    try {
+      const r = await api('resend', { id: b.dataset.id });
+      box.innerHTML = '<div class="ok-box">' + (r.again ? '剛剛已經寄過了，' : '已寄出！') +
+        '請到 <b>' + esc(r.sentTo) + '</b> 收信 📬</div>';
+    } catch (e) { box.innerHTML = '<div class="error">' + esc(e.message) + '</div>'; }
+  }
+
+  /* ---------- 登入後 ---------- */
+  function render() {
+    const me = state.data.me;
+    const unread = unreadOf(me.chats);
+    app.innerHTML =
+      '<p class="center" style="margin:-6px 0 14px;font-weight:800">嗨，' + esc(me.name) + ' 👋</p>' +
+      '<div class="tabs">' +
+        tabBtn('mission', '🎯 我的任務', unread.mission) +
+        tabBtn('wishes', '⭐ 我的願望', unread.angel) +
+      '</div><div id="pane"></div>';
+    app.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+    if (state.tab === 'mission') renderMission(); else renderWishes();
+  }
+
+  function tabBtn(id, label, dot) {
+    return '<button class="tab' + (state.tab === id ? ' active' : '') + '" data-tab="' + id + '">' + label +
+      (dot && state.tab !== id ? '<span class="dot"></span>' : '') + '</button>';
+  }
+
+  /** 對方傳來、還沒看過的訊息（用最後一次看到的時間判斷） */
+  function unreadOf(chats) {
+    const out = {};
+    ['mission', 'angel'].forEach(k => {
+      const seen = localStorage.getItem('seen_' + k) || '';
+      out[k] = chats[k].some(m => !m.mine && m.time > seen);
+    });
+    return out;
+  }
+  function markSeen(k) {
+    const list = state.data.me.chats[k];
+    if (list.length) localStorage.setItem('seen_' + k, list[list.length - 1].time);
+  }
+
+  /* ----- 我的任務 ----- */
+  function renderMission() {
+    const m = state.data.me.mission;
+    const pane = document.getElementById('pane');
+    if (!m) { pane.innerHTML = '<div class="card center"><p class="muted">還沒有任務，請稍後再看看。</p></div>'; return; }
+    pane.innerHTML =
+      '<div class="card center"><p class="muted" style="margin:0">你要幫這位準備禮物</p>' +
+      '<div class="mission-name">' + esc(m.name) + '</div><p class="muted" style="margin:0">噓，要保密喔 🤫</p></div>' +
+      '<div class="card"><h2>' + esc(m.name) + ' 的願望</h2>' +
+      (m.wishes.length ? m.wishes.map(viewWish).join('') : '<div class="empty">還沒寫願望，寫了會寄信通知你</div>') + '</div>' +
+      chatCard('mission', '💌 傳悄悄話給 ' + esc(m.name), '對方只會看到「你的小天使」，不會知道是你。');
+    pane.querySelectorAll('.wish-view img').forEach(img => img.onclick = () => zoom(img.src));
+    bindChat('mission');
+  }
+
+  function viewWish(w, i) {
+    return '<div class="wish-view">' + (w.image ? '<img src="' + esc(w.image) + '" alt="" referrerpolicy="no-referrer">' : '') +
+      '<div><div class="t">' + (i + 1) + '. ' + esc(w.title) + '</div>' +
+      (w.note ? '<div class="n">' + esc(w.note) + '</div>' : '') +
+      (w.link ? '<a href="' + esc(w.link) + '" target="_blank" rel="noopener">看連結 →</a>' : '') + '</div></div>';
+  }
+
+  function zoom(src) {
+    const z = document.createElement('div');
+    z.className = 'zoom';
+    z.innerHTML = '<img src="' + esc(src) + '" referrerpolicy="no-referrer">';
+    z.onclick = () => z.remove();
+    document.body.appendChild(z);
+  }
+
+  /* ----- 悄悄話 ----- */
+  function chatCard(k, title, hint) {
+    return '<div class="card"><h2>' + title + '</h2><p class="muted" style="margin:0">' + hint + '</p>' +
+      '<div class="chat" id="chat-' + k + '"></div>' +
+      '<div class="composer"><textarea class="in" id="say-' + k + '" maxlength="500" rows="1" placeholder="說點什麼…"></textarea>' +
+      '<button class="btn small" id="send-' + k + '">傳送</button></div></div>';
+  }
+
+  function bindChat(k) {
+    drawChat(k);
+    markSeen(k);
+    const box = document.getElementById('say-' + k);
+    const btn = document.getElementById('send-' + k);
+    btn.onclick = async () => {
+      const text = box.value.trim();
+      if (!text) return;
+      btn.disabled = true;
+      try {
+        const r = await api('send', { token: token(), to: k, text: text });
+        state.data.me.chats = r.chats;
+        box.value = '';
+        drawChat(k);
+        markSeen(k);
+      } catch (e) { toast(e.message, true); }
+      btn.disabled = false;
+    };
+  }
+
+  function drawChat(k) {
+    const el = document.getElementById('chat-' + k);
+    if (!el) return;
+    const list = state.data.me.chats[k];
+    const them = k === 'mission' ? state.data.me.mission.name : '🎅 小天使';
+    el.innerHTML = list.length ? list.map(m =>
+      '<div class="bubble ' + (m.mine ? 'mine' : 'them') + '">' + esc(m.text) +
+      '<span class="tm">' + (m.mine ? '我' : esc(them)) + ' · ' + timeText(m.time) + '</span></div>').join('')
+      : '<div class="empty" style="margin:0">還沒有悄悄話</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function timeText(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  /* ----- 我的願望 ----- */
+  function renderWishes() {
+    const pane = document.getElementById('pane');
+    pane.innerHTML =
+      '<div class="card"><h2>⭐ 我的願望</h2><p class="muted" style="margin:0">寫幾樣想要的東西（最多 5 樣），也可以不寫。存檔後會通知你的小天使。</p>' +
+      '<div id="wishList"></div>' +
+      (state.wishes.length < 5 ? '<button class="add-wish" id="addWish">＋ 新增願望</button>' : '') + '</div>' +
+      chatCard('angel', '🎅 小天使的悄悄話', '你的小天使可能會來問問題，你可以回覆，但不會知道他是誰。') +
+      '<div class="savebar' + (state.dirty ? '' : ' hidden') + '" id="savebar"><div class="inner">' +
+      '<span class="status">還沒存檔</span><button class="btn" id="saveBtn">存檔</button></div></div>';
+    drawWishes();
+    const add = document.getElementById('addWish');
+    if (add) add.onclick = () => { state.wishes.push({ title: '', link: '', image: '', note: '' }); dirty(); renderWishes(); };
+    document.getElementById('saveBtn').onclick = save;
+    bindChat('angel');
+  }
+
+  function drawWishes() {
+    const list = document.getElementById('wishList');
+    list.innerHTML = state.wishes.map((w, i) =>
+      '<div class="wish" data-i="' + i + '">' +
+        '<div class="wish-top"><span class="wish-num">' + (i + 1) + '</span>' +
+        '<input class="in" data-f="title" maxlength="80" placeholder="想要什麼？" value="' + esc(w.title) + '">' +
+        '<button class="icon-btn" data-act="del" title="刪除">🗑</button></div>' +
+        '<div class="more">' +
+          '<input class="in" data-f="link" type="url" placeholder="商品連結（選填）" value="' + esc(w.link) + '">' +
+          '<div class="img-row">' + (w.image ? '<img class="thumb" src="' + esc(w.image) + '" referrerpolicy="no-referrer">' : '') +
+            '<label class="btn soft small upload">📷 ' + (w.image ? '換照片' : '加照片') + '<input type="file" accept="image/*" data-act="img"></label>' +
+            (w.image ? '<button class="icon-btn" data-act="noimg" title="移除照片">✕</button>' : '') + '</div>' +
+          '<textarea class="in" data-f="note" maxlength="200" rows="1" placeholder="備註，例如尺寸、顏色（選填）">' + esc(w.note) + '</textarea>' +
+        '</div></div>').join('');
+    list.querySelectorAll('.wish').forEach(card => {
+      const i = Number(card.dataset.i);
+      card.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { state.wishes[i][inp.dataset.f] = inp.value; dirty(); });
+      card.querySelector('[data-act=del]').onclick = () => { state.wishes.splice(i, 1); dirty(); renderWishes(); };
+      const no = card.querySelector('[data-act=noimg]');
+      if (no) no.onclick = () => { state.wishes[i].image = ''; dirty(); drawWishes(); };
+      card.querySelector('[data-act=img]').onchange = e => upload(i, e.target.files[0]);
+    });
+  }
+
+  function dirty() {
+    state.dirty = true;
+    const bar = document.getElementById('savebar');
+    if (bar) bar.classList.remove('hidden');
+  }
+
+  async function upload(i, file) {
+    if (!file) return;
+    toast('照片上傳中…');
+    try {
+      const dataUrl = await compress(file, 1200, 0.85);
+      const r = await api('upload', { token: token(), dataUrl: dataUrl });
+      state.wishes[i].image = r.url;
+      dirty();
+      drawWishes();
+      toast('照片上傳好了');
+    } catch (e) { toast(e.message, true); }
+  }
+
+  /** 壓縮成長邊 1200px 的 JPEG，手機照片也能很快上傳 */
+  function compress(file, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('讀不到這張照片'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('這張照片格式不支援'));
+        img.onload = () => {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function save() {
+    const btn = document.getElementById('saveBtn');
+    const empty = state.wishes.findIndex(w => !w.title.trim() && (w.link || w.image || w.note));
+    if (empty >= 0) { toast('第 ' + (empty + 1) + ' 個願望還沒寫名稱', true); return; }
+    btn.disabled = true;
+    try {
+      const r = await api('saveWishes', { token: token(), wishes: state.wishes });
+      state.wishes = r.wishes.map(w => Object.assign({}, w));
+      state.data.me.wishes = r.wishes;
+      state.dirty = false;
+      renderWishes();
+      toast('存好了！會通知你的小天使 ✨');
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  }
+
+  // 每 30 秒更新一次（看有沒有新的悄悄話）；正在編輯願望時不覆蓋
+  setInterval(async () => {
+    if (document.hidden || !state.data || !state.data.me) return;
+    const typing = document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
+    if (typing) return;
+    await load(true);
+  }, 30000);
+
+  window.addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  </script>
+</body>
+</html>

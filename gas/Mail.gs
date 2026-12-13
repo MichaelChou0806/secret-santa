@@ -16,7 +16,43 @@ function mail_(to, subject, kind, data) {
   var t = HtmlService.createTemplateFromFile('MailTemplate');
   t.kind = kind;
   t.d = data;
-  MailApp.sendEmail({ to: to, subject: subject, htmlBody: t.evaluate().getContent(), name: SENDER_NAME });
+  // 一定要同時附純文字版：實測只有 HTML 的 MailApp 信會被部分 Gmail 信箱直接丟掉（連垃圾郵件都沒有）
+  MailApp.sendEmail({
+    to: to, subject: subject, name: SENDER_NAME,
+    body: mailText_(kind, data),
+    htmlBody: t.evaluate().getContent()
+  });
+}
+
+/** 信件的純文字版本（內容與 HTML 版相同） */
+function mailText_(kind, d) {
+  var L = [d.info.name, ''];
+  if (kind === 'assignment') {
+    L.push(d.giverName + '，你要幫這位準備禮物：' + d.receiverName, '噓，要保密喔！');
+  } else if (kind === 'wishlist') {
+    L.push(d.giverName + '，' + d.receiverName + ' 更新了願望清單。');
+  } else if (kind === 'link') {
+    L.push(d.name + '，這是你的專屬連結，點開就能進入自己的頁面。');
+  } else if (kind === 'message') {
+    L.push(d.name + '，你有新的悄悄話：');
+    d.items.forEach(function (m) { L.push('', '【' + m.from + '】', m.text); });
+  }
+  if (kind === 'assignment' || kind === 'wishlist') {
+    L.push('');
+    if (d.info.budget) L.push('預算：' + d.info.budget);
+    if (d.info.date) L.push('交換日：' + d.info.date);
+    L.push('', d.receiverName + ' 的願望：');
+    if (!d.wishes.length) L.push('還沒寫願望。等對方寫了，會再寄信通知你。');
+    d.wishes.forEach(function (w, i) {
+      L.push((i + 1) + '. ' + w.title);
+      if (w.note) L.push('   ' + w.note);
+      if (w.link) L.push('   ' + w.link);
+    });
+  }
+  L.push('', (kind === 'message' ? '回覆悄悄話：' : '打開我的頁面：') + d.link);
+  if (kind === 'assignment') L.push('也別忘了寫下自己的願望，還可以匿名傳悄悄話給對方。');
+  L.push('', '這是你的專屬連結，請不要轉傳給別人。');
+  return L.join('\n');
 }
 
 function sendAssignmentEmail_(giver, receiver, info, link) {

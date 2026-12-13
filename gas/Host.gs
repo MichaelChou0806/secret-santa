@@ -88,7 +88,16 @@ function apiHostState(key) {
     newcomers: people.filter(function (p) { return p.seed === '' || p.seed === null; }).length,
     messages: getMessages_().length,
     preview: previewRing_(),
-    sheetUrl: ss_().getUrl()
+    sheetUrl: ss_().getUrl(),
+    // 備援：信件可能被擋，主持人可直接複製每個人的專屬連結私訊給對方
+    people: people.map(function (p) {
+      return {
+        name: p.name,
+        joined: p.joined,
+        hasWishes: p.wishUpdated instanceof Date,
+        link: p.token ? personLink_(p.token) : ''
+      };
+    })
   };
 }
 

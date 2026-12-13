@@ -41,6 +41,12 @@ assert.ok(st.links.hostUrl.endsWith('host.html#key=' + key));
 
 // 開放：每人一封任務信，含專屬連結
 ok({ action: 'hostAction', key, op: 'open' });
+// 主持人頁可拿到每個人的專屬連結（備援）
+{
+  const hs = ok({ action: 'hostState', key });
+  assert.strictEqual(hs.people.length, hs.count);
+  assert.ok(hs.people.every(p => /#t=\w{20,}$/.test(p.link)), '開放後每人都有專屬連結');
+}
 assert.strictEqual(mails.length, 4);
 assert.strictEqual(H.getTriggers().length, 1);
 const tokenOf = email => G.getPeople().find(p => p.email === email).token;
@@ -50,6 +56,7 @@ mails.forEach(m => {
   assert.ok(m.htmlBody.includes('你要幫這位準備禮物'));
   const receiver = G.personByEmail_(ring[m.to]);
   assert.ok(m.htmlBody.includes(receiver.name));
+  assert.ok(m.body && m.body.includes('#t=' + tokenOf(m.to)) && m.body.includes(receiver.name), '一定要有純文字版（只有 HTML 會被 Gmail 丟掉）');
 });
 
 // 沒有 token：回名字清單（不含 email）

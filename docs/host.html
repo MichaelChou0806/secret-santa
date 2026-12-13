@@ -89,6 +89,8 @@
         (s.newcomers && st !== '已開放' && s.newcomers < s.count ? '<button class="btn soft small" id="seedNew" style="margin-top:12px">替新加入的 ' + s.newcomers + ' 人加 Seed</button>' : '') +
       '</div>' +
 
+      peopleCard(s.people) +
+
       '<div class="card"><h2>動作</h2><div class="act">' +
         (st === '已抽籤' ? '<button class="btn block" data-op="open">🎁 開放（寄任務信給大家）</button><p class="muted">開放後配對就鎖定，每個人會收到任務信和專屬連結。</p>' : '') +
         (st === '已開放' ? '<button class="btn soft block" data-op="sendNow">📨 立即寄出待寄的通知</button><p class="muted">願望與悄悄話的通知平常每 10 分鐘自動寄一次。</p>' +
@@ -96,11 +98,28 @@
         (st === '準備中' ? '<p class="muted">先到試算表「參加者」填好名字和 Email，再打開抽籤頁按抽籤。</p>' : '') +
       '</div><div class="error" id="err"></div></div>';
 
+    app.querySelectorAll('[data-link]').forEach(b => b.onclick = () => {
+      navigator.clipboard.writeText(b.dataset.link); toast('已複製 ' + b.dataset.name + ' 的專屬連結');
+    });
     document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(s.links.url); toast('已複製'); };
     document.getElementById('refresh').onclick = refresh;
     const sn = document.getElementById('seedNew');
     if (sn) sn.onclick = () => act('seedNew', sn);
     app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => act(b.dataset.op, b));
+  }
+
+  /* 每個人有沒有打開過自己的連結；沒開的可以複製連結用 LINE 私訊 */
+  function peopleCard(list) {
+    if (!list || !list.length || !list.some(p => p.link)) return '';
+    const rows = list.map(p =>
+      '<li class="who"><span class="who-name">' + esc(p.name) + '</span>' +
+      (p.joined ? '<span class="chip ok">✓ 已打開</span>' : '<span class="chip wait">還沒打開</span>') +
+      (p.hasWishes ? '<span class="chip">⭐ 有願望</span>' : '') +
+      (p.link ? '<button class="btn soft small" data-link="' + esc(p.link) + '" data-name="' + esc(p.name) + '">複製連結</button>' : '') +
+      '</li>').join('');
+    return '<div class="card"><h2>📮 每個人的專屬連結</h2>' +
+      '<p class="muted" style="margin:0 0 8px">如果有人說沒收到信，按「複製連結」再用 LINE 私訊給他。連結只能進他自己的頁面，不會透露配對。</p>' +
+      '<ul class="who-list">' + rows + '</ul></div>';
   }
 
   function stat(n, label) { return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>'; }

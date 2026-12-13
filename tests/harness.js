@@ -56,7 +56,7 @@ const ctx = {
   },
   Session: { getScriptTimeZone: () => 'Asia/Taipei' },
   Logger: { log() {} },
-  MailApp: { sendEmail: m => mails.push(m) },
+  MailApp: { sendEmail: m => { if (!m.body) throw new Error('信件缺少純文字版 body'); mails.push(m); } },
   ScriptApp: {
     getProjectTriggers: () => triggers,
     deleteTrigger: t => { triggers = triggers.filter(x => x !== t); },

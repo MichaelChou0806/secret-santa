@@ -30,6 +30,20 @@
   if (fromLink) { localStorage.setItem(TOKEN_KEY, fromLink); clearHash(); }
   const token = () => localStorage.getItem(TOKEN_KEY) || '';
 
+  // 網站已經開著時再點一次專屬連結（例如從 LINE、Gmail 點），瀏覽器只會改網址的 # 不會重新載入，
+  // 所以要自己接住：換成新連結的身分重新載入（舊版這裡沒處理，會停在「請用信裡的連結打開」）
+  window.addEventListener('hashchange', () => {
+    const t = hashParam('t');
+    if (!t) return;
+    localStorage.setItem(TOKEN_KEY, t);
+    clearHash();
+    state = { tab: 'mission', wishes: [], dirty: false, data: null };
+    app.innerHTML = LOADING;
+    load();
+  });
+  // 從瀏覽器快取還原頁面（按上一頁、切回 App）時也重新抓一次
+  window.addEventListener('pageshow', e => { if (e.persisted) load(true); });
+
   snow();
   hero.innerHTML = heroHtml(null);
   app.innerHTML = LOADING;
@@ -72,8 +86,9 @@
   /* ---------- 沒有專屬連結 ---------- */
   function renderLogin(d) {
     app.innerHTML = '<div class="card center"><div class="big-emoji">📮</div>' +
-      '<h2>' + (d.badToken ? '這個連結已失效' : '請用信裡的連結打開') + '</h2>' +
-      '<p class="muted">每個人都有一條專屬連結，寄在任務信裡。<br>找不到信的話，點自己的名字，我們會重寄到你的信箱。</p>' +
+      '<h2>' + (d.badToken ? '這個連結已經不能用了' : '你是誰呢？') + '</h2>' +
+      '<p class="muted">' + (d.badToken ? '可能是舊的連結（活動重新開始過）。<br>' : '') +
+      '點自己的名字，我們會把你的專屬連結寄到你的信箱，<br>用那條連結打開就能進來。</p>' +
       '<div class="names">' + d.people.map(p =>
         '<button class="name-btn" data-id="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       '<div id="sent"></div></div>';

@@ -112,9 +112,11 @@
     app.innerHTML =
       '<p class="center" style="margin:-6px 0 14px;font-weight:800">嗨，' + esc(me.name) + ' 👋' +
         '<button class="logout" id="logout">不是 ' + esc(me.name) + '？登出</button></p>' +
+      '<div id="mailLine"></div>' +
       '<div class="tabs">' + tabsHtml(unread) + '</div><div id="angelNotice"></div><div id="pane"></div>';
     app.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
     document.getElementById('logout').onclick = logout;
+    drawMailLine(false);
     if (state.tab === 'mission') renderMission(); else renderWishes();
     drawAngelNotice();
   }
@@ -160,6 +162,38 @@
     toast('已登出');
     app.innerHTML = LOADING;
     load();
+  }
+
+  /* 通知信箱：顯示目前寄到哪裡，可以自己改（連結、配對、願望、悄悄話都不受影響） */
+  function drawMailLine(editing) {
+    const box = document.getElementById('mailLine');
+    if (!box) return;
+    const email = state.data.me.email || '';
+    if (!editing) {
+      box.innerHTML = '<p class="mail-line">📬 通知信寄到 <b>' + esc(email) + '</b>' +
+        '<button class="logout" id="chgMail" style="display:inline;margin:0 0 0 4px">更改</button></p>';
+      document.getElementById('chgMail').onclick = () => drawMailLine(true);
+      return;
+    }
+    box.innerHTML = '<div class="card mail-edit"><p class="muted" style="margin:0 0 8px">願望、悄悄話的通知會寄到這個信箱。換成你常用的信箱吧：</p>' +
+      '<div class="composer"><input class="in" id="newMail" type="email" inputmode="email" autocomplete="email" value="' + esc(email) + '">' +
+      '<button class="btn small" id="saveMail">儲存</button></div>' +
+      '<button class="logout" id="cancelMail">取消</button></div>';
+    const input = document.getElementById('newMail');
+    input.focus();
+    document.getElementById('cancelMail').onclick = () => drawMailLine(false);
+    document.getElementById('saveMail').onclick = async () => {
+      const v = input.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('Email 格式不對，再檢查一下', true); return; }
+      const btn = document.getElementById('saveMail');
+      btn.disabled = true;
+      try {
+        const r = await api('setEmail', { token: token(), email: v });
+        state.data.me.email = r.email;
+        drawMailLine(false);
+        toast(r.sent ? '已更新！我們寄了一封信到新信箱，收到就代表沒問題 📬' : '已更新通知信箱');
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    };
   }
 
   // 已讀記號按帳號分開（同一台裝置測多個人時才不會互相干擾）

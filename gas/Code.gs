@@ -40,6 +40,7 @@ function route_(q) {
     case 'saveWishes': return apiSaveWishes(q.token, q.wishes);
     case 'upload': return apiUploadImage(q.token, q.dataUrl);
     case 'send': return apiSendMessage(q.token, q.to, q.text);
+    case 'setEmail': return apiSetEmail(q.token, q.email);
     // 主持人
     case 'hostState': return apiHostState(q.key);
     case 'hostAction': return apiHostAction(q.key, q.op);
@@ -150,6 +151,34 @@ function apiSendMessage(token, to, text) {
   }
 }
 
+/**
+ * 參加者自己更新通知信箱。專屬連結就是身分證明，不需另外驗證；
+ * 改完寄一封「回到你的交換禮物頁面」到新信箱，順便確認收得到。
+ * 配對、願望、悄悄話、避開名單都用 email 對應，會一起搬到新信箱；專屬連結不變。
+ */
+function apiSetEmail(token, email) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    requireOpen_();
+    var me = requireMe_(token);
+    email = String(email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Email 格式不對，再檢查一下');
+    if (email === me.email) return { email: email, sent: false };
+    if (personByEmail_(email)) throw new Error('這個 Email 已經有其他參加者在用');
+    renameEmail_(me.email, email);
+    me.email = email;
+    var sent = true;
+    try {
+      sendLinkEmail_(me, ensureToken_(me));
+      setPersonField_(me.row, '連結寄出', new Date());
+    } catch (err) { sent = false; }
+    return { email: email, sent: sent };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /* =================== 內部工具 =================== */
 
 /** 登入後的資料：自己的願望、任務對象與對方願望、兩條悄悄話 */
@@ -157,6 +186,7 @@ function myData_(me) {
   var receiver = lockedReceiverOf_(me.email);
   return {
     name: me.name,
+    email: me.email,
     wishes: getWishes(me.email),
     mission: receiver ? { name: receiver.name, wishes: getWishes(receiver.email) } : null,
     chats: chatsOf_(me.email, true)

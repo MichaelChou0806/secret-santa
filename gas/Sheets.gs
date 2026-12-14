@@ -151,6 +151,37 @@ function personByEmail_(email) {
   return null;
 }
 
+/**
+ * 把某人的 email 從 oldEmail 換成 newEmail：參加者、願望、悄悄話、避開名單，
+ * 以及系統記住的配對（LOCKED_RING）與寄失敗紀錄（FAILED_ASSIGN）。只改有變的格子。
+ */
+function renameEmail_(oldEmail, newEmail) {
+  oldEmail = String(oldEmail).toLowerCase();
+  var p = personByEmail_(oldEmail);
+  if (!p) throw new Error('找不到原本的 Email');
+  setPersonField_(p.row, 'Email', newEmail);
+
+  // [工作表, 要檢查的欄（從 0 開始）]
+  [[SHEET.WISHES, [0]], [SHEET.MESSAGES, [1, 2]], [SHEET.RULES, [0, 1]]].forEach(function (item) {
+    var sh = sheet_(item[0]);
+    var values = sh.getDataRange().getValues();
+    for (var r = 1; r < values.length; r++) {
+      item[1].forEach(function (c) {
+        if (String(values[r][c]).trim().toLowerCase() === oldEmail) sh.getRange(r + 1, c + 1).setValue(newEmail);
+      });
+    }
+  });
+
+  var props = PropertiesService.getScriptProperties();
+  var ring = JSON.parse(props.getProperty('LOCKED_RING') || '{}'), moved = {};
+  Object.keys(ring).forEach(function (g) {
+    moved[g === oldEmail ? newEmail : g] = ring[g] === oldEmail ? newEmail : ring[g];
+  });
+  props.setProperty('LOCKED_RING', JSON.stringify(moved));
+  var failed = JSON.parse(props.getProperty('FAILED_ASSIGN') || '[]');
+  props.setProperty('FAILED_ASSIGN', JSON.stringify(failed.map(function (e) { return e === oldEmail ? newEmail : e; })));
+}
+
 /* ---------- 避開 ---------- */
 
 function getRules() {

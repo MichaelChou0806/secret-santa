@@ -43,6 +43,7 @@
     </td></tr>
     <tr><td style="padding:18px 30px 6px;">
       <div style="font-size:15px;font-weight:800;color:#3E7C5B;margin-bottom:10px;"><?= d.receiverName ?> 的願望</div>
+      <? if (d.wishes.length) { ?><div style="font-size:13px;color:#8A7A72;margin:-4px 0 10px;">以下是對方的願望參考，挑一樣準備就好，也可以參考方向自己選。</div><? } ?>
       <? if (!d.wishes.length && d.surprise) { ?>
         <div style="font-size:14px;color:#8A7A72;background:#FAFAF7;border-radius:12px;padding:14px;">交給驚喜：由你挑一份禮物。想打聽喜好，可以在網頁上傳悄悄話問問看。</div>
       <? } else if (!d.wishes.length) { ?>
@@ -55,7 +56,7 @@
             <td width="92" style="padding:10px;vertical-align:top;"><img src="<?= w.image ?>" width="80" style="width:80px;height:80px;object-fit:cover;border-radius:10px;display:block;" alt=""></td>
             <? } ?>
             <td style="padding:12px 14px;vertical-align:top;font-size:14px;">
-              <div style="font-weight:800;font-size:15px;"><?= (i + 1) + '. ' + w.title ?></div>
+              <div style="font-weight:800;font-size:15px;"><span style="font-size:12px;color:#3E7C5B;background:#E6F1EA;border-radius:8px;padding:1px 7px;margin-right:6px;">選項 <?= i + 1 ?></span><?= w.title ?></div>
               <? if (w.note) { ?><div style="color:#6F625C;margin-top:4px;"><?= w.note ?></div><? } ?>
               <? if (w.link) { ?><div style="margin-top:6px;"><a href="<?= w.link ?>" style="color:#C8504B;font-weight:700;text-decoration:none;">看連結 →</a></div><? } ?>
             </td>

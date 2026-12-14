@@ -212,6 +212,7 @@
       '<div class="card center"><p class="muted" style="margin:0">你要幫這位準備禮物</p>' +
       '<div class="mission-name">' + esc(m.name) + '</div><p class="muted" style="margin:0">噓，要保密喔 🤫</p></div>' +
       '<div class="card"><h2>' + esc(m.name) + ' 的願望</h2>' +
+      (m.wishes.length ? '<p class="muted" style="margin:-4px 0 0">以下是對方的願望參考，挑一樣準備就好，也可以參考方向自己選。</p>' : '') +
       (m.wishes.length ? m.wishes.map(viewWish).join('')
         : m.surprise ? '<div class="empty surprise">🎁 ' + esc(m.name) + ' 說<b>交給驚喜</b>，沒有特別想要的，由你決定送什麼！<br>想打聽喜好，可以用下面的悄悄話問問看 😉</div>'
         : '<div class="empty">還沒寫願望，寫了會寄信通知你</div>') + '</div>' +
@@ -222,7 +223,7 @@
 
   function viewWish(w, i) {
     return '<div class="wish-view">' + (w.image ? '<img src="' + esc(w.image) + '" alt="" referrerpolicy="no-referrer">' : '') +
-      '<div><div class="t">' + (i + 1) + '. ' + esc(w.title) + '</div>' +
+      '<div><div class="t"><span class="opt">選項 ' + (i + 1) + '</span>' + esc(w.title) + '</div>' +
       (w.note ? '<div class="n">' + esc(w.note) + '</div>' : '') +
       (w.link ? '<a href="' + esc(w.link) + '" target="_blank" rel="noopener">看連結 →</a>' : '') + '</div></div>';
   }
@@ -303,7 +304,8 @@
           : surprise ? '<span class="muted" style="font-size:14px;font-weight:700"> · 交給驚喜</span>' : '') + '</h2>' +
         '<span class="muted">' + (open ? '收起 ▲' : '展開編輯 ▼') + '</span></button>' +
       (open
-        ? '<p class="muted" style="margin:6px 0 0">寫幾樣想要的東西（最多 5 樣），也可以不寫。存檔後會通知你的小天使。</p>' +
+        ? '<p class="muted" style="margin:6px 0 0">列幾個你想要的東西讓小天使參考（最多 5 樣，也可以不寫）。小天使會從中挑一樣，或參考風格自己選，不一定照著買。' +
+          (state.data.info.budget ? '預算約 ' + esc(state.data.info.budget) + '。' : '') + '存檔後會通知你的小天使。</p>' +
           '<div id="wishList"></div>' +
           (state.wishes.length < 5 ? '<button class="add-wish" id="addWish">＋ 新增願望</button>' : '')
         : '<div style="margin-top:8px">' + (saved ? state.data.me.wishes.map(viewWish).join('') : surprise ? '' : '<div class="empty">還沒寫願望</div>') + '</div>') +

@@ -56,9 +56,10 @@ function mailText_(kind, d) {
     if (d.info.budget) L.push('預算：' + d.info.budget);
     if (d.info.date) L.push('交換日：' + d.info.date);
     L.push('', d.receiverName + ' 的願望：');
+    if (d.wishes.length) L.push('（以下是對方的願望參考，挑一樣準備就好，也可以參考方向自己選。）');
     if (!d.wishes.length) L.push(d.surprise ? '交給驚喜：由你挑一份禮物。想打聽喜好，可以在網頁上傳悄悄話問問看。' : '還沒寫願望。等對方寫了，會再寄信通知你。');
     d.wishes.forEach(function (w, i) {
-      L.push((i + 1) + '. ' + w.title);
+      L.push('選項 ' + (i + 1) + '：' + w.title);
       if (w.note) L.push('   ' + w.note);
       if (w.link) L.push('   ' + w.link);
     });

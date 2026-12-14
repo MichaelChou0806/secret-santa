@@ -173,3 +173,6 @@ textarea.in { resize: vertical; min-height: 44px; }
 /* 交給驚喜 */
 .empty.surprise { background: #FFF6EC; color: #8A5A3C; line-height: 1.7; }
 .surprise-pick { text-align: center; margin-top: 12px; }
+
+/* 願望編號「選項 N」：表示擇一，不是全部 */
+.opt { display: inline-block; font-size: 12px; font-weight: 800; color: var(--pine); background: var(--pine-soft); border-radius: 8px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }

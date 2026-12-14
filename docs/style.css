@@ -154,3 +154,10 @@ textarea.in { resize: vertical; min-height: 44px; }
 .chip.wait { background: #FBE9E7; color: #C8504B; }
 
 .chip.bad { background: var(--berry-soft); color: var(--berry); }
+
+/* 小天使新訊息提醒 */
+.notice { display: block; width: 100%; border: 0; cursor: pointer; text-align: left; font: inherit; font-weight: 800; font-size: 14px;
+  background: #FCEFD3; color: #7A5512; border-radius: 14px; padding: 11px 14px; margin: 0 0 12px; }
+/* 兩條悄悄話用不同底色，一眼分得出在跟誰說話 */
+.card.chat-angel { border: 2px solid #F3D9A4; }
+.card.chat-mission { border: 2px solid var(--berry-soft); }

@@ -10,6 +10,7 @@ const key = String(G.getSettings()['主持人金鑰']);
 G.setSetting('交換日期', '12 月 24 日');  // 真實試算表會是日期格式
 if (process.argv[2] !== 'setup') {
   ok({ action: 'draw', key });
+  if (process.argv[2] === 'fail') H.failTo.add('c@x.com');   // 模擬花生的任務信寄失敗
   if (process.argv[2] !== 'drawn') {
     ok({ action: 'hostAction', key, op: 'open' });
     const t = e => G.getPeople().find(p => p.email === e).token;

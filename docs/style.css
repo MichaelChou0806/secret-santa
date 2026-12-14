@@ -152,3 +152,5 @@ textarea.in { resize: vertical; min-height: 44px; }
 .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #F6EFE8; color: #8A7A72; }
 .chip.ok { background: #E4F2EA; color: #3E7C5B; }
 .chip.wait { background: #FBE9E7; color: #C8504B; }
+
+.chip.bad { background: var(--berry-soft); color: var(--berry); }

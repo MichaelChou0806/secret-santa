@@ -28,6 +28,10 @@
     .warn { background: var(--berry-soft); color: var(--berry); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 14px; margin-top: 8px; }
     .act { display: grid; gap: 10px; margin-top: 10px; }
     .act p { margin: 2px 4px 0; }
+    .next { background: #FCEFD3; color: #7A5512; border-radius: 14px; padding: 12px 14px; margin: 10px 0 4px; font-weight: 700; line-height: 1.6; }
+    .next b { color: var(--berry); }
+    .next .btn { margin-top: 10px; }
+    .next.ok { background: var(--pine-soft); color: var(--pine); }
   </style>
 </head>
 <body>
@@ -72,6 +76,7 @@
 
     app.innerHTML =
       '<div class="card"><h2>狀態<span class="status st-' + esc(st) + '">' + esc(st) + '</span></h2>' +
+        nextStep(st, s) +
         '<div class="stats">' +
           stat(s.count, '參加') + stat(s.joined, '已登入') + stat(s.withWishes, '寫了願望') + stat(s.messages, '悄悄話') +
         '</div>' +
@@ -92,7 +97,8 @@
       peopleCard(s.people) +
 
       '<div class="card"><h2>動作</h2><div class="act">' +
-        (st === '已抽籤' ? '<button class="btn block" data-op="open">🎁 開放（寄任務信給大家）</button><p class="muted">開放後配對就鎖定，每個人會收到任務信和專屬連結。</p>' : '') +
+        (st === '已抽籤' ? '<p class="muted">「開放」按鈕在最上面的「下一步」裡。</p>' : '') +
+        (st === '已開放' && s.people.some(p => p.failed) ? '<button class="btn block" data-op="retryAssign">✉ 補寄失敗的任務信</button><p class="muted">只會寄給上面標示「信寄失敗」的人。</p>' : '') +
         (st === '已開放' ? '<button class="btn soft block" data-op="sendNow">📨 立即寄出待寄的通知</button><p class="muted">願望與悄悄話的通知平常每 10 分鐘自動寄一次。</p>' +
           '<button class="btn line block" data-op="unlock">⏸ 暫停（要改配對或加人時）</button><p class="muted">暫停後改好 Seed 再按開放，只有對象改變的人會收到新的任務信。</p>' : '') +
         (st === '準備中' ? '<p class="muted">先到試算表「參加者」填好名字和 Email，再打開抽籤頁按抽籤。</p>' : '') +
@@ -115,6 +121,7 @@
       '<li class="who"><span class="who-name">' + esc(p.name) + '</span>' +
       (p.joined ? '<span class="chip ok">✓ 已打開</span>' : '<span class="chip wait">還沒打開</span>') +
       (p.hasWishes ? '<span class="chip">⭐ 有願望</span>' : '') +
+      (p.failed ? '<span class="chip bad">✉ 信寄失敗</span>' : '') +
       (p.link ? '<button class="btn soft small" data-link="' + esc(p.link) + '" data-name="' + esc(p.name) + '">複製連結</button>' : '') +
       '</li>').join('');
     return '<div class="card"><h2>📮 每個人的專屬連結</h2>' +
@@ -122,10 +129,22 @@
       '<ul class="who-list">' + rows + '</ul></div>';
   }
 
+  /* 依狀態告訴主持人下一步要做什麼 */
+  function nextStep(st, s) {
+    if (st === '準備中') return '<div class="next">👉 <b>下一步：</b>確認試算表「參加者」的名字和 Email 都對，再打開 <b>🎲 抽籤頁</b> 按抽籤。<br>（抽籤不會寄任何信）</div>';
+    if (st === '已抽籤') return '<div class="next">👉 <b>下一步：按下面的「🎁 開放」。</b><br>' +
+      '⚠ 現在<b>還沒有寄出任何信</b>，大家也還進不去網站。按開放後才會產生每個人的專屬連結、寄出任務信。<br>' +
+      '想調整配對的話，先到試算表改 Seed、按重新整理，確認好再開放。' +
+      '<button class="btn block" data-op="open">🎁 開放（寄任務信給大家）</button></div>';
+    const failed = s.people.filter(p => p.failed).map(p => p.name);
+    if (failed.length) return '<div class="next">⚠ <b>' + esc(failed.join('、')) + '</b> 的任務信沒寄成功。可以按最下面的「補寄失敗的任務信」，或在「📮 每個人的專屬連結」複製連結用 LINE 傳。</div>';
+    return '<div class="next ok">✓ 活動進行中。沒打開連結的人，可以在下面「📮 每個人的專屬連結」複製連結私訊給他。</div>';
+  }
+
   function stat(n, label) { return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>'; }
 
   async function act(op, btn) {
-    const ask = { open: '確定要開放嗎？會寄任務信給每個人。', unlock: '確定要暫停嗎？大家會暫時看到「還沒開始」。' }[op];
+    const ask = { open: '確定要開放嗎？配對會鎖定，並寄任務信給每個人。', retryAssign: '要重新寄任務信給寄失敗的人嗎？', unlock: '確定要暫停嗎？大家會暫時看到「還沒開始」。' }[op];
     if (ask && !confirm(ask)) return;
     btn.disabled = true;
     try { toast(await api('hostAction', { key: key, op: op })); await refresh(); }

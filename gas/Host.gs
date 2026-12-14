@@ -79,6 +79,7 @@ function apiHostState(key) {
   requireHost_(key);
   var s = getSettings();
   var people = getPeople();
+  var failed = JSON.parse(PropertiesService.getScriptProperties().getProperty('FAILED_ASSIGN') || '[]');
   return {
     info: publicEventInfo_(s),
     links: hostLinks_(),
@@ -95,6 +96,7 @@ function apiHostState(key) {
         name: p.name,
         joined: p.joined,
         hasWishes: p.wishUpdated instanceof Date,
+        failed: failed.indexOf(p.email) >= 0,
         link: p.token ? personLink_(p.token) : ''
       };
     })
@@ -114,6 +116,7 @@ function apiHostAction(key, op) {
       return '已暫停。網站會顯示「還沒開始」，改好後再按「開放」。';
     }
     if (op === 'seedNew') return seedNewPeople_();
+    if (op === 'retryAssign') return retryFailedAssignments_();
     if (op === 'sendNow') {
       var n = sendWishEmails_(true) + sendMessageEmails_(true);
       return '已寄出 ' + n + ' 封通知信';
@@ -238,16 +241,54 @@ function openEvent_() {
   setSetting('狀態', STATUS.OPEN);
   ensureNotifyTrigger_();
 
+  // 先替每個人產生專屬連結，就算之後寄信失敗，主持人頁也能複製連結
+  ring.forEach(function (pair) { ensureToken_(pair.giver); });
+
   var info = publicEventInfo_(getSettings());
-  var sent = 0;
-  ring.forEach(function (pair) {
-    if (previous[pair.giver.email] === pair.receiver.email) return;
-    var token = ensureToken_(pair.giver);
-    sendAssignmentEmail_(pair.giver, pair.receiver, info, personLink_(token));
-    setPersonField_(pair.giver.row, '連結寄出', new Date());
-    sent++;
+  // 對象有變的人，以及上次寄失敗的人，才寄任務信
+  var failedBefore = JSON.parse(props.getProperty('FAILED_ASSIGN') || '[]');
+  var todo = ring.filter(function (pair) {
+    return previous[pair.giver.email] !== pair.receiver.email || failedBefore.indexOf(pair.giver.email) >= 0;
   });
-  return '活動已開放，寄出 ' + sent + ' 封任務信';
+  return sendAssignments_(todo, info, '活動已開放');
+}
+
+/**
+ * 寄任務信：一封失敗不影響其他人。失敗的人記在 FAILED_ASSIGN，主持人頁會標出來並可補寄。
+ */
+function sendAssignments_(pairs, info, prefix) {
+  var props = PropertiesService.getScriptProperties();
+  var failed = JSON.parse(props.getProperty('FAILED_ASSIGN') || '[]');
+  var sent = 0, bad = [];
+  pairs.forEach(function (pair) {
+    var g = pair.giver;
+    failed = failed.filter(function (e) { return e !== g.email; });
+    try {
+      var token = ensureToken_(g);
+      sendAssignmentEmail_(g, pair.receiver, info, personLink_(token));
+      setPersonField_(g.row, '連結寄出', new Date());
+      sent++;
+    } catch (err) {
+      failed.push(g.email);
+      bad.push(g.name);
+    }
+  });
+  props.setProperty('FAILED_ASSIGN', JSON.stringify(failed));
+  return prefix + '，寄出 ' + sent + ' 封任務信' +
+    (bad.length ? '；' + bad.join('、') + ' 寄送失敗，可按「補寄失敗的任務信」或複製連結用 LINE 傳' : '');
+}
+
+/** 補寄：重新寄任務信給上次寄失敗的人 */
+function retryFailedAssignments_() {
+  if (statusOf_(getSettings()) !== STATUS.OPEN) throw new Error('活動還沒開放');
+  var failed = JSON.parse(PropertiesService.getScriptProperties().getProperty('FAILED_ASSIGN') || '[]');
+  if (!failed.length) return '沒有需要補寄的信';
+  var pairs = [];
+  failed.forEach(function (email) {
+    var g = personByEmail_(email), r = lockedReceiverOf_(email);
+    if (g && r) pairs.push({ giver: g, receiver: r });
+  });
+  return sendAssignments_(pairs, publicEventInfo_(getSettings()), '補寄完成');
 }
 
 /** 鎖定的送禮對象（開放之後才有） */

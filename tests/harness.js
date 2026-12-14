@@ -42,6 +42,7 @@ const ss = {
 
 /* ---------- 其他假服務 ---------- */
 const mails = [];
+const failTo = new Set();   // 測試用：寄到這些信箱會失敗
 const props = {};
 let triggers = [];
 let uuid = 0;
@@ -58,6 +59,7 @@ const ctx = {
   Logger: { log() {} },
   MailApp: { sendEmail: () => { throw new Error('請用 GmailApp 寄信（MailApp 的信會被部分 Gmail 丟掉）'); } },
   GmailApp: { sendEmail: (to, subject, body, opt) => {
+    if (failTo.has(to)) throw new Error('模擬寄信失敗：' + to);
     if (!body) throw new Error('信件缺少純文字版 body');
     if (/[\uD800-\uDFFF]/.test(subject + body + opt.htmlBody)) throw new Error('信件裡不能有原始表情符號（GmailApp 會變亂碼）');
     mails.push({ to, subject, body, htmlBody: opt.htmlBody, name: opt.name });
@@ -110,4 +112,4 @@ const call = q => JSON.parse(G.doPost({ postData: { contents: JSON.stringify(q) 
 const ok = q => { const r = call(q); assert.ok(r.ok, q.action + ': ' + r.error); return r.data; };
 
 
-module.exports = { G, call, ok, sheets, mails, props, makeSheet, getTriggers: () => triggers, pushTrigger: t => triggers.push(t) };
+module.exports = { G, call, ok, sheets, mails, props, makeSheet, failTo, getTriggers: () => triggers, pushTrigger: t => triggers.push(t) };

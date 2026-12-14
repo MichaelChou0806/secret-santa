@@ -18,6 +18,7 @@ function makeSheet(name) {
     },
     getRange(r, c, nr = 1, nc = 1) {
       const rg = {
+        getValue() { const row = rows[r - 1]; return row && row[c - 1] !== undefined ? row[c - 1] : ""; },
         setValue(v) { (rows[r - 1] = rows[r - 1] || [])[c - 1] = v; return rg; },
         setValues(vs) { vs.forEach((row, i) => row.forEach((v, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = v; })); return rg; },
         clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; return rg; },

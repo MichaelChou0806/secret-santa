@@ -128,7 +128,8 @@
     const rows = list.map(p =>
       '<li class="who"><span class="who-name">' + esc(p.name) + (p.email ? '<small class="who-mail">' + esc(p.email) + '</small>' : '') + '</span>' +
       (p.joined ? '<span class="chip ok">✓ 已打開</span>' : '<span class="chip wait">還沒打開</span>') +
-      (p.hasWishes ? '<span class="chip">⭐ 有願望</span>' : '') +
+      (p.surprise && !p.wishCount ? '<span class="chip">🎁 交給驚喜</span>'
+        : (p.wishCount === undefined ? p.hasWishes : p.wishCount > 0) ? '<span class="chip">⭐ 有願望</span>' : '') +
       (p.failed ? '<span class="chip bad">✉ 信寄失敗</span>' : '') +
       (p.link ? '<button class="btn soft small" data-link="' + esc(p.link) + '" data-name="' + esc(p.name) + '">複製連結</button>' : '') +
       '</li>').join('');

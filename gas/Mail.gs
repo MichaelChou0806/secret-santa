@@ -44,7 +44,7 @@ function mailText_(kind, d) {
   if (kind === 'assignment') {
     L.push(d.giverName + '，你要幫這位準備禮物：' + d.receiverName, '噓，要保密喔！');
   } else if (kind === 'wishlist') {
-    L.push(d.giverName + '，' + d.receiverName + ' 更新了願望清單。');
+    L.push(d.giverName + '，' + d.receiverName + (d.surprise ? ' 說沒有特別想要的，交給你決定。' : ' 更新了願望清單。'));
   } else if (kind === 'link') {
     L.push(d.name + '，點下面的連結就能回到你的交換禮物頁面。');
   } else if (kind === 'message') {
@@ -56,7 +56,7 @@ function mailText_(kind, d) {
     if (d.info.budget) L.push('預算：' + d.info.budget);
     if (d.info.date) L.push('交換日：' + d.info.date);
     L.push('', d.receiverName + ' 的願望：');
-    if (!d.wishes.length) L.push('還沒寫願望。等對方寫了，會再寄信通知你。');
+    if (!d.wishes.length) L.push(d.surprise ? '交給驚喜：由你挑一份禮物。想打聽喜好，可以在網頁上傳悄悄話問問看。' : '還沒寫願望。等對方寫了，會再寄信通知你。');
     d.wishes.forEach(function (w, i) {
       L.push((i + 1) + '. ' + w.title);
       if (w.note) L.push('   ' + w.note);
@@ -71,7 +71,8 @@ function mailText_(kind, d) {
 
 function sendAssignmentEmail_(giver, receiver, info, link) {
   mail_(giver.email, '🎁 ' + info.name + '：你的任務來了', 'assignment', {
-    info: info, link: link, giverName: giver.name, receiverName: receiver.name, wishes: getWishes(receiver.email)
+    info: info, link: link, giverName: giver.name, receiverName: receiver.name, wishes: getWishes(receiver.email),
+    surprise: !!receiver.surprise
   });
 }
 
@@ -111,9 +112,11 @@ function sendWishEmails_(force) {
     if (!force && now - updated < WISH_DELAY_MINUTES * 60000) return;   // 等他改完
     var giver = lockedGiverOf_(writer.email);
     if (!giver) return;
-    mail_(giver.email, '✨ ' + writer.name + ' 更新了願望清單', 'wishlist', {
+    var wishes = getWishes(writer.email);
+    var surprise = writer.surprise && !wishes.length;
+    mail_(giver.email, surprise ? '🎁 ' + writer.name + ' 說交給你決定' : '✨ ' + writer.name + ' 更新了願望清單', 'wishlist', {
       info: info, link: personLink_(ensureToken_(giver)), giverName: giver.name,
-      receiverName: writer.name, wishes: getWishes(writer.email)
+      receiverName: writer.name, wishes: wishes, surprise: surprise
     });
     setPersonField_(writer.row, '願望已通知', now);
     sent++;

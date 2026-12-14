@@ -14,7 +14,7 @@
     </td></tr>
     <? } else if (kind === 'wishlist') { ?>
     <tr><td style="padding:8px 30px 0;text-align:center;font-size:16px;">
-      <?= d.giverName ?>，<b><?= d.receiverName ?></b> 更新了願望清單
+      <? if (d.surprise) { ?><?= d.giverName ?>，<b><?= d.receiverName ?></b> 說沒有特別想要的，交給你決定 🎁<? } else { ?><?= d.giverName ?>，<b><?= d.receiverName ?></b> 更新了願望清單<? } ?>
     </td></tr>
     <? } else if (kind === 'link') { ?>
     <tr><td style="padding:8px 30px 0;text-align:center;font-size:16px;">
@@ -43,7 +43,9 @@
     </td></tr>
     <tr><td style="padding:18px 30px 6px;">
       <div style="font-size:15px;font-weight:800;color:#3E7C5B;margin-bottom:10px;"><?= d.receiverName ?> 的願望</div>
-      <? if (!d.wishes.length) { ?>
+      <? if (!d.wishes.length && d.surprise) { ?>
+        <div style="font-size:14px;color:#8A7A72;background:#FAFAF7;border-radius:12px;padding:14px;">交給驚喜：由你挑一份禮物。想打聽喜好，可以在網頁上傳悄悄話問問看。</div>
+      <? } else if (!d.wishes.length) { ?>
         <div style="font-size:14px;color:#8A7A72;background:#FAFAF7;border-radius:12px;padding:14px;">還沒寫願望。等對方寫了，會再寄信通知你。</div>
       <? } ?>
       <? for (var i = 0; i < d.wishes.length; i++) { var w = d.wishes[i]; ?>

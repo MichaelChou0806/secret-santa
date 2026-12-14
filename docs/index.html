@@ -212,7 +212,9 @@
       '<div class="card center"><p class="muted" style="margin:0">你要幫這位準備禮物</p>' +
       '<div class="mission-name">' + esc(m.name) + '</div><p class="muted" style="margin:0">噓，要保密喔 🤫</p></div>' +
       '<div class="card"><h2>' + esc(m.name) + ' 的願望</h2>' +
-      (m.wishes.length ? m.wishes.map(viewWish).join('') : '<div class="empty">還沒寫願望，寫了會寄信通知你</div>') + '</div>' +
+      (m.wishes.length ? m.wishes.map(viewWish).join('')
+        : m.surprise ? '<div class="empty surprise">🎁 ' + esc(m.name) + ' 說<b>交給驚喜</b>，沒有特別想要的，由你決定送什麼！<br>想打聽喜好，可以用下面的悄悄話問問看 😉</div>'
+        : '<div class="empty">還沒寫願望，寫了會寄信通知你</div>') + '</div>' +
       chatCard('mission', '💌 你 ↔ ' + esc(m.name), '這裡是跟 <b>' + esc(m.name) + '</b>（你要送禮的人）說話。對方只會看到「你的小天使」，不會知道是你。', '傳給 ' + m.name + '…');
     pane.querySelectorAll('.wish-view img').forEach(img => img.onclick = () => zoom(img.src));
     bindChat('mission');
@@ -291,18 +293,21 @@
   function renderWishes() {
     const pane = document.getElementById('pane');
     const saved = state.data.me.wishes.length;
-    if (state.wishOpen === undefined) state.wishOpen = !saved;
+    const surprise = !saved && state.data.me.surprise;
+    if (state.wishOpen === undefined) state.wishOpen = !saved && !surprise;
     const open = state.wishOpen || state.dirty;
     pane.innerHTML =
       chatCard('angel', '🎅 你 ↔ 你的小天使', '這裡是跟<b>要送你禮物的人</b>說話。他可能會來問你喜歡什麼，你回覆他，但不會知道他是誰。', '回覆你的小天使…') +
       '<div class="card"><button class="wish-head" id="wishToggle"><h2 style="margin:0">⭐ 我的願望清單' +
-        (saved ? '<span class="muted" style="font-size:14px;font-weight:700"> · ' + saved + ' 樣</span>' : '') + '</h2>' +
+        (saved ? '<span class="muted" style="font-size:14px;font-weight:700"> · ' + saved + ' 樣</span>'
+          : surprise ? '<span class="muted" style="font-size:14px;font-weight:700"> · 交給驚喜</span>' : '') + '</h2>' +
         '<span class="muted">' + (open ? '收起 ▲' : '展開編輯 ▼') + '</span></button>' +
       (open
         ? '<p class="muted" style="margin:6px 0 0">寫幾樣想要的東西（最多 5 樣），也可以不寫。存檔後會通知你的小天使。</p>' +
           '<div id="wishList"></div>' +
           (state.wishes.length < 5 ? '<button class="add-wish" id="addWish">＋ 新增願望</button>' : '')
-        : '<div style="margin-top:8px">' + (saved ? state.data.me.wishes.map(viewWish).join('') : '<div class="empty">還沒寫願望</div>') + '</div>') +
+        : '<div style="margin-top:8px">' + (saved ? state.data.me.wishes.map(viewWish).join('') : surprise ? '' : '<div class="empty">還沒寫願望</div>') + '</div>') +
+      surpriseBox(saved) +
       '</div>' +
       '<div class="savebar' + (state.dirty ? '' : ' hidden') + '" id="savebar"><div class="inner">' +
       '<span class="status">還沒存檔</span><button class="btn" id="saveBtn">存檔</button></div></div>';
@@ -316,6 +321,33 @@
     const add = document.getElementById('addWish');
     if (add) add.onclick = () => { state.wishes.push({ title: '', link: '', image: '', note: '' }); dirty(); renderWishes(); };
     document.getElementById('saveBtn').onclick = save;
+    const sOn = document.getElementById('surpriseOn'), sOff = document.getElementById('surpriseOff');
+    if (sOn) sOn.onclick = () => setSurprise(true, sOn);
+    if (sOff) sOff.onclick = () => setSurprise(false, sOff);
+  }
+
+  /*
+   * 「交給驚喜」：清單是空的才顯示。選了之後小天使會看到「交給驚喜」而不是「還沒寫願望」；
+   * 之後再寫願望存檔，就自動變回一般的願望清單。
+   */
+  function surpriseBox(saved) {
+    if (saved || state.dirty || state.wishes.some(w => w.title.trim())) return '';
+    return state.data.me.surprise
+      ? '<div class="empty surprise">🎁 你選了<b>交給驚喜</b>，小天使會自己幫你挑。<br>想到想要的東西，還是可以寫上去。' +
+        '<br><button class="logout" id="surpriseOff" style="display:inline;margin:6px 0 0">取消交給驚喜</button></div>'
+      : '<div class="surprise-pick"><button class="btn soft small" id="surpriseOn">🎁 沒特別想要，交給驚喜</button>' +
+        '<p class="muted" style="margin:6px 0 0;font-size:13px">小天使會知道你不是忘了寫，是讓他自由發揮</p></div>';
+  }
+
+  async function setSurprise(on, btn) {
+    btn.disabled = true;
+    try {
+      const r = await api('setSurprise', { token: token(), on });
+      state.data.me.surprise = r.surprise;
+      state.wishOpen = !r.surprise;
+      renderWishes();
+      toast(r.surprise ? '好的，會告訴小天使交給他決定 🎁' : '已取消交給驚喜');
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
   }
 
   function drawWishes() {
@@ -395,6 +427,7 @@
       const r = await api('saveWishes', { token: token(), wishes: state.wishes });
       state.wishes = r.wishes.map(w => Object.assign({}, w));
       state.data.me.wishes = r.wishes;
+      if (r.wishes.length) state.data.me.surprise = false;   // 寫了願望，後端也會自動取消交給驚喜
       state.dirty = false;
       state.wishOpen = false;   // 存好就收起，對話留在上面
       renderWishes();

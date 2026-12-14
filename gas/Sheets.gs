@@ -21,7 +21,7 @@ var SHEET = {
 var STATUS = { SETUP: '準備中', DRAWN: '已抽籤', OPEN: '已開放' };
 
 // 欄位（順序即試算表欄位順序）
-var PEOPLE_COLS = ['名字', 'Email', 'Seed', '已登入', '願望數', '願望更新', '願望已通知', 'Token', '連結寄出'];
+var PEOPLE_COLS = ['名字', 'Email', 'Seed', '已登入', '願望數', '願望更新', '願望已通知', 'Token', '連結寄出', '交給驚喜'];
 var WISH_COLS = ['Email', '順序', '名稱', '連結', '圖片', '備註', '更新時間'];
 var RULE_COLS = ['A 的 Email', 'B 的 Email', '雙向'];
 var MSG_COLS = ['時間', '寄件者', '收件者', '內容', '已讀', '已通知'];
@@ -121,7 +121,10 @@ function getPeople() {
       wishUpdated: row[idx['願望更新']],
       wishEmailed: row[idx['願望已通知']],
       token: String(row[idx['Token']] || ''),
-      linkSent: row[idx['連結寄出']]
+      linkSent: row[idx['連結寄出']],
+      wishCount: Number(row[idx['願望數']]) || 0,
+      // 「交給驚喜」欄是活動中才加的；舊試算表沒有這欄時一律當作 false
+      surprise: row[idx['交給驚喜']] === true
     });
   }
   return out;
@@ -131,7 +134,11 @@ function getPeople() {
 function setPersonField_(row, col, value) {
   var c = PEOPLE_COLS.indexOf(col);
   if (c < 0) throw new Error('Unknown column ' + col);
-  sheet_(SHEET.PEOPLE).getRange(row, c + 1).setValue(value);
+  var sh = sheet_(SHEET.PEOPLE);
+  // 後來新增的欄位（例如「交給驚喜」）在舊試算表還沒有標題，第一次寫入時補上
+  var head = sh.getRange(1, c + 1);
+  if (String(head.getValue()).trim() !== col) head.setValue(col);
+  sh.getRange(row, c + 1).setValue(value);
 }
 
 /** 用 token 找參加者；找不到回傳 null */

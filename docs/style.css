@@ -169,3 +169,7 @@ textarea.in { resize: vertical; min-height: 44px; }
 .mail-edit { margin-bottom: 14px; }
 .who-mail { display: block; font-size: 11px; color: var(--soft); font-weight: 400; word-break: break-all; }
 .mail-edit .btn { white-space: nowrap; flex-shrink: 0; }
+
+/* 交給驚喜 */
+.empty.surprise { background: #FFF6EC; color: #8A5A3C; line-height: 1.7; }
+.surprise-pick { text-align: center; margin-top: 12px; }

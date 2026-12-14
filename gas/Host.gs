@@ -152,6 +152,8 @@ function apiHostState(key) {
         email: p.email,
         joined: p.joined,
         hasWishes: p.wishUpdated instanceof Date,
+        wishCount: p.wishCount,
+        surprise: p.surprise,
         failed: failed.indexOf(p.email) >= 0,
         link: p.token ? personLink_(p.token) : ''
       };

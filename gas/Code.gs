@@ -41,6 +41,7 @@ function route_(q) {
     case 'upload': return apiUploadImage(q.token, q.dataUrl);
     case 'send': return apiSendMessage(q.token, q.to, q.text);
     case 'setEmail': return apiSetEmail(q.token, q.email);
+    case 'setSurprise': return apiSetSurprise(q.token, q.on);
     // 主持人
     case 'hostState': return apiHostState(q.key);
     case 'hostAction': return apiHostAction(q.key, q.op);
@@ -100,8 +101,31 @@ function apiSaveWishes(token, wishes) {
     var clean = sanitizeWishes_(wishes);
     replaceWishes_(me.email, clean);
     setPersonField_(me.row, '願望數', clean.length);
+    if (clean.length && me.surprise) setPersonField_(me.row, '交給驚喜', false);   // 寫了願望就不再是「交給驚喜」
     setPersonField_(me.row, '願望更新', new Date());   // 排程 10 分鐘內通知送禮的人
     return { wishes: clean };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 「交給驚喜」：沒有特別想要的，讓小天使自己挑。
+ * 打開時排一封通知信給小天使（沿用願望通知的排程）；已經寫了願望的要先清空才能選。
+ */
+function apiSetSurprise(token, on) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    requireOpen_();
+    var me = requireMe_(token);
+    on = on === true;
+    if (on && getWishes(me.email).length) throw new Error('你已經寫了願望，要交給驚喜請先把願望刪掉。');
+    if (on !== me.surprise) {
+      setPersonField_(me.row, '交給驚喜', on);
+      if (on) setPersonField_(me.row, '願望更新', new Date());
+    }
+    return { surprise: on };
   } finally {
     lock.releaseLock();
   }
@@ -188,7 +212,8 @@ function myData_(me) {
     name: me.name,
     email: me.email,
     wishes: getWishes(me.email),
-    mission: receiver ? { name: receiver.name, wishes: getWishes(receiver.email) } : null,
+    surprise: me.surprise,
+    mission: receiver ? { name: receiver.name, wishes: getWishes(receiver.email), surprise: receiver.surprise } : null,
     chats: chatsOf_(me.email, true)
   };
 }

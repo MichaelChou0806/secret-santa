@@ -22,13 +22,13 @@ function makeSheet(name) {
         setValues(vs) { vs.forEach((row, i) => row.forEach((v, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = v; })); return rg; },
         clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; return rg; },
         uncheck() { for (let i = 0; i < nr; i++) (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1] = false; return rg; },
-        insertCheckboxes() { return rg; }, setFontWeight() { return rg; }, setBackground() { return rg; }
+        insertCheckboxes() { return rg; }, setFontWeight() { return rg; }, setBackground() { return rg; }, setFontSize() { return rg; }, setWrap() { return rg; }
       };
       return rg;
     },
     appendRow(v) { rows[sh.getLastRow()] = v.slice(); },
     deleteRow(r) { rows.splice(r - 1, 1); },
-    setFrozenRows() {}, setColumnWidth() { return sh; }
+    setFrozenRows() {}, setColumnWidth() { return sh; }, clear() { rows.length = 0; return sh; }
   };
   return sh;
 }
@@ -38,7 +38,8 @@ const ss = {
   getSheetByName: n => sheets[n] || null,
   insertSheet: n => (sheets[n] = makeSheet(n)),
   getSheets: () => Object.values(sheets),
-  deleteSheet: s => { delete sheets[s.name]; }
+  deleteSheet: s => { delete sheets[s.name]; },
+  setActiveSheet: s => s, moveActiveSheet() {}
 };
 
 /* ---------- 其他假服務 ---------- */

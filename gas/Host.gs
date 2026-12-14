@@ -44,11 +44,66 @@ function setup() {
     if (old && ss.getSheets().length > 1) ss.deleteSheet(old);
   });
 
+  writeGuideSheet_();
+
   var links = hostLinks_();
   Logger.log('參加者網址：' + links.url);
   Logger.log('主持人頁：' + links.hostUrl);
   Logger.log('抽籤頁：' + links.drawUrl);
   return links;
+}
+
+/**
+ * 「說明」分頁：主持人頁／抽籤頁網址（用公式從「設定」帶入，金鑰或網址改了會自動更新）、
+ * 每年的操作步驟、系統放在哪裡。每次執行 setup 都會重寫，保持最新。
+ */
+var GUIDE_SHEET = '說明';
+var GAS_PROJECT_URL = 'https://script.google.com/home/projects/1JqNlmkszI5cipL--alulhCGfXsO8eaD5kaHJEbwt3pMVotH80ET6BgzG/edit';
+var GITHUB_REPO_URL = 'https://github.com/MichaelChou0806/secret-santa';
+
+function writeGuideSheet_() {
+  var ss = ss_();
+  var sh = ss.getSheetByName(GUIDE_SHEET) || ss.insertSheet(GUIDE_SHEET);
+  sh.clear();
+  var site = "VLOOKUP(\"網站網址\",'設定'!A:B,2,FALSE)";
+  var key = "VLOOKUP(\"主持人金鑰\",'設定'!A:B,2,FALSE)";
+  var link = function (path, label) { return '=HYPERLINK(' + site + '&"' + path + '",' + (label ? '"' + label + '"' : site + '&"' + path + '"') + ')'; };
+  var rows = [
+    ['🎁 實驗室交換禮物：主持人說明', ''],
+    ['', ''],
+    ['📌 常用網址', '（從「設定」分頁的網站網址與主持人金鑰自動組出來）'],
+    ['參加者網站', '=HYPERLINK(' + site + ',' + site + ')'],
+    ['主持人頁', link('host.html#key="&' + key + '&"')],
+    ['抽籤頁', link('draw.html#key="&' + key + '&"')],
+    ['主持人金鑰', '=' + key],
+    ['', '⚠ 主持人頁和抽籤頁的網址含金鑰，只給主持人，不要貼到群組'],
+    ['', ''],
+    ['🔁 每年怎麼辦一輪', ''],
+    ['1. 重新開始', '打開主持人頁，最下面「🔄 重新開始一輪」→ 保留名單或清空名單（會確認兩次）。不要直接在試算表手動刪資料。'],
+    ['2. 改名單', '「參加者」分頁只要填「名字」和「Email」，其他欄位系統會自己填。Email 請逐一核對（打錯一個字信就寄給別人）。'],
+    ['3. 活動資訊', '「設定」分頁改活動名稱、預算、交換日期。'],
+    ['4. 抽籤', '主持人頁 → 🎲 抽籤頁 → 按抽籤（可以投影給大家看）。抽籤不會寄信。'],
+    ['5. 檢查配對', '主持人頁「誰送誰」只有你看得到。想錯開某兩人，就到「參加者」改他們的 Seed，再按重新整理（Seed 由小到大排成一圈）。也可以在「避開」分頁填不要配在一起的人。'],
+    ['6. 開放', '主持人頁最上面「下一步」→ 按「🎁 開放」，才會寄任務信和專屬連結給每個人。'],
+    ['7. 補救', '請大家看垃圾郵件。沒收到的人：主持人頁「📮 每個人的專屬連結」按「複製連結」用 LINE 私訊；寄失敗的人會標出來，可按「補寄」。'],
+    ['8. 進行中', '願望與悄悄話的通知信每 10 分鐘自動寄。要改配對或加人：主持人頁「⏸ 暫停」→ 改好 → 再按開放（只有對象改變的人會收到新信）。'],
+    ['', ''],
+    ['🧰 系統放在哪裡（labckw@gmail.com 帳號）', ''],
+    ['後端程式', '=HYPERLINK("' + GAS_PROJECT_URL + '","Apps Script 專案：Lab Secret Santa")'],
+    ['網站原始碼', '=HYPERLINK("' + GITHUB_REPO_URL + '","GitHub：MichaelChou0806/secret-santa（docs/ 是網站，gas/ 是後端）")'],
+    ['網站主機', 'GitHub Pages（推到 main 分支的 docs/ 就會自動更新網站）'],
+    ['資料與圖片', 'Google 雲端硬碟「Lab Secret Santa」資料夾（願望圖片在 Wish Images）'],
+    ['改後端程式後', 'Apps Script → 部署 → 管理部署作業 → 鉛筆（編輯）→ 版本選「建立新版本」→ 部署。千萬不要按旁邊的「封存」，網址會失效。'],
+    ['ZTest.gs', '只放在 Apps Script 編輯器（含正式名單 Email），部署前先清空、部署後再貼回；不要放到 GitHub。'],
+    ['寄信限制', 'Gmail 一天最多約 100 位收件人；部分信箱會把信丟進垃圾郵件，LINE 補傳最保險。']
+  ];
+  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+  sh.getRange(1, 1).setFontSize(16).setFontWeight('bold');
+  [3, 10, 20].forEach(function (r) { sh.getRange(r, 1, 1, 2).setFontWeight('bold').setBackground('#F6E7D8'); });
+  sh.getRange(1, 2, rows.length, 1).setWrap(true);
+  sh.setColumnWidth(1, 180).setColumnWidth(2, 640);
+  ss.setActiveSheet(sh);
+  ss.moveActiveSheet(1);
 }
 
 function ensureSheet_(name, header, onCreate) {

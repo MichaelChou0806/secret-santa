@@ -206,9 +206,13 @@
     if (!el) return;
     const list = state.data.me.chats[k];
     const them = k === 'mission' ? state.data.me.mission.name : '🎅 小天使';
+    // 自己的訊息標「我 → 對方」，最後一則是自己傳的就提示還在等回覆，一眼看出在跟誰說話
+    const toWhom = k === 'mission' ? state.data.me.mission.name : '小天使';
+    const last = list[list.length - 1];
     el.innerHTML = list.length ? list.map(m =>
       '<div class="bubble ' + (m.mine ? 'mine' : 'them') + '">' + esc(m.text) +
-      '<span class="tm">' + (m.mine ? '我' : esc(them)) + ' · ' + timeText(m.time) + '</span></div>').join('')
+      '<span class="tm">' + (m.mine ? '我 → ' + esc(toWhom) : esc(them)) + ' · ' + timeText(m.time) + '</span></div>').join('') +
+      (last.mine ? '<div class="waiting">等 ' + esc(toWhom) + ' 回覆中…</div>' : '')
       : '<div class="empty" style="margin:0">還沒有悄悄話</div>';
     el.scrollTop = el.scrollHeight;
   }

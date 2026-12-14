@@ -161,3 +161,4 @@ textarea.in { resize: vertical; min-height: 44px; }
 /* 兩條悄悄話用不同底色，一眼分得出在跟誰說話 */
 .card.chat-angel { border: 2px solid #F3D9A4; }
 .card.chat-mission { border: 2px solid var(--berry-soft); }
+.waiting { text-align: right; font-size: 12px; color: var(--soft); margin: 2px 4px 0; }

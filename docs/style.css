@@ -162,3 +162,4 @@ textarea.in { resize: vertical; min-height: 44px; }
 .card.chat-angel { border: 2px solid #F3D9A4; }
 .card.chat-mission { border: 2px solid var(--berry-soft); }
 .waiting { text-align: right; font-size: 12px; color: var(--soft); margin: 2px 4px 0; }
+.wish-head { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-align: left; color: inherit; }

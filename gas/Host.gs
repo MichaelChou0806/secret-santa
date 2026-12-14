@@ -117,6 +117,8 @@ function apiHostAction(key, op) {
     }
     if (op === 'seedNew') return seedNewPeople_();
     if (op === 'retryAssign') return retryFailedAssignments_();
+    if (op === 'reset') return resetRound_(false);
+    if (op === 'resetAll') return resetRound_(true);
     if (op === 'sendNow') {
       var n = sendWishEmails_(true) + sendMessageEmails_(true);
       return '已寄出 ' + n + ' 封通知信';
@@ -217,6 +219,42 @@ function previewRing_() {
       return { giver: pair.giver.name, seed: pair.giver.seed, receiver: pair.receiver.name };
     })
   };
+}
+
+/* =================== 重新開始一輪 =================== */
+
+/**
+ * 回到「準備中」：清掉 Seed、登入、願望、專屬連結、悄悄話、配對與通知排程，上傳的圖片移到垃圾桶。
+ * clearList = true 時連名字和 Email 也清空；否則保留名單。避開名單與活動設定（含主持人金鑰）都保留。
+ * 不會寄任何信。
+ */
+function resetRound_(clearList) {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    var fn = t.getHandlerFunction();
+    if (fn === 'processNotifications' || fn === 'processWishEmails') ScriptApp.deleteTrigger(t);
+  });
+  var props = PropertiesService.getScriptProperties();
+  props.deleteProperty('LOCKED_RING');
+  props.deleteProperty('FAILED_ASSIGN');
+  setSetting('狀態', STATUS.SETUP);
+
+  var ppl = sheet_(SHEET.PEOPLE), n = Math.max(ppl.getLastRow() - 1, 0);
+  if (n) {
+    var seedCol = PEOPLE_COLS.indexOf('Seed') + 1, joinCol = PEOPLE_COLS.indexOf('已登入') + 1;
+    if (clearList) ppl.getRange(2, 1, n, 2).clearContent();
+    ppl.getRange(2, seedCol, n, 1).clearContent();
+    ppl.getRange(2, joinCol, n, 1).uncheck();
+    ppl.getRange(2, joinCol + 1, n, PEOPLE_COLS.length - joinCol).clearContent();
+  }
+  [SHEET.WISHES, SHEET.MESSAGES].forEach(function (name) {
+    var sh = sheet_(name), rows = sh.getLastRow() - 1;
+    if (rows > 0) sh.getRange(2, 1, rows, sh.getLastColumn()).clearContent();
+  });
+  var files = imageFolder_().getFiles(), trashed = 0;
+  while (files.hasNext()) { files.next().setTrashed(true); trashed++; }
+
+  return '已重新開始：狀態回到準備中' + (clearList ? '，名單已清空' : '，名單保留') +
+    (trashed ? '，' + trashed + ' 張願望圖片移到垃圾桶' : '') + '。沒有寄任何信。';
 }
 
 /* =================== 開放 =================== */

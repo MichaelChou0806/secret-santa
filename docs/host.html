@@ -102,7 +102,15 @@
         (st === '已開放' ? '<button class="btn soft block" data-op="sendNow">📨 立即寄出待寄的通知</button><p class="muted">願望與悄悄話的通知平常每 10 分鐘自動寄一次。</p>' +
           '<button class="btn line block" data-op="unlock">⏸ 暫停（要改配對或加人時）</button><p class="muted">暫停後改好 Seed 再按開放，只有對象改變的人會收到新的任務信。</p>' : '') +
         (st === '準備中' ? '<p class="muted">先到試算表「參加者」填好名字和 Email，再打開抽籤頁按抽籤。</p>' : '') +
-      '</div><div class="error" id="err"></div></div>';
+      '</div><div class="error" id="err"></div></div>' +
+
+      '<div class="card"><h2>🔄 重新開始一輪</h2>' +
+        '<p class="muted" style="margin:0 0 10px">清掉抽籤結果、專屬連結、願望、悄悄話和上傳的圖片，狀態回到「準備中」。不會寄任何信。<br>' +
+        '<b>不要直接在試算表手動刪資料</b>，用這裡的按鈕才會連系統記住的配對一起清掉。</p>' +
+        '<div class="act">' +
+          '<button class="btn line block" data-op="reset">🔄 重來（保留名單）</button>' +
+          '<button class="btn line block" data-op="resetAll">🧹 重來並清空名單</button>' +
+        '</div></div>';
 
     app.querySelectorAll('[data-link]').forEach(b => b.onclick = () => {
       navigator.clipboard.writeText(b.dataset.link); toast('已複製 ' + b.dataset.name + ' 的專屬連結');
@@ -146,6 +154,11 @@
   async function act(op, btn) {
     const ask = { open: '確定要開放嗎？配對會鎖定，並寄任務信給每個人。', retryAssign: '要重新寄任務信給寄失敗的人嗎？', unlock: '確定要暫停嗎？大家會暫時看到「還沒開始」。' }[op];
     if (ask && !confirm(ask)) return;
+    // 重來：二次確認，第二次要打字，避免手滑
+    if (op === 'reset' || op === 'resetAll') {
+      if (!confirm(op === 'reset' ? '確定要重來嗎？名單保留，其他全部清掉（抽籤、連結、願望、悄悄話、圖片）。' : '確定要重來並清空名單嗎？連名字和 Email 都會刪掉。')) return;
+      if ((prompt('真的要清掉的話，請輸入「重來」兩個字') || '').trim() !== '重來') { toast('已取消'); return; }
+    }
     btn.disabled = true;
     try { toast(await api('hostAction', { key: key, op: op })); await refresh(); }
     catch (e) { document.getElementById('err').textContent = e.message; btn.disabled = false; }

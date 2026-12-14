@@ -11,6 +11,7 @@ function makeSheet(name) {
     getName: () => name,
     getLastRow: () => { for (let r = rows.length - 1; r >= 0; r--) if ((rows[r] || []).some(v => v !== '' && v !== undefined && v !== false)) return r + 1; return 0; },
     getMaxRows: () => Math.max(rows.length, 1000),
+    getLastColumn: () => Math.max(1, ...rows.map(r => (r || []).length)),
     getDataRange() {
       const n = sh.getLastRow(), w = Math.max(1, ...rows.slice(0, n).map(r => (r || []).length));
       return { getValues: () => rows.slice(0, n).map(r => Array.from({ length: w }, (_, c) => (r && r[c] !== undefined ? r[c] : ''))) };
@@ -79,8 +80,10 @@ const ctx = {
 };
 const folder = {
   getId: () => 'F', getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => folder,
-  createFile: () => ({ setSharing() {}, getId: () => 'IMG1' })
+  createFile: () => { const f = { trashed: false, setSharing() {}, getId: () => 'IMG1', setTrashed(v) { f.trashed = v; } }; files.push(f); return f; },
+  getFiles: () => { const live = files.filter(f => !f.trashed); let i = 0; return { hasNext: () => i < live.length, next: () => live[i++] }; }
 };
+const files = [];   // 測試用：上傳到 Drive 的圖片
 
 /** 簡易版 GAS 範本引擎：<? 程式 ?>、<?= 跳脫輸出 ?>、<?!= 原樣輸出 ?> */
 function makeTemplate(src) {
@@ -112,4 +115,4 @@ const call = q => JSON.parse(G.doPost({ postData: { contents: JSON.stringify(q) 
 const ok = q => { const r = call(q); assert.ok(r.ok, q.action + ': ' + r.error); return r.data; };
 
 
-module.exports = { G, call, ok, sheets, mails, props, makeSheet, failTo, getTriggers: () => triggers, pushTrigger: t => triggers.push(t) };
+module.exports = { G, call, ok, sheets, mails, props, makeSheet, failTo, files, getTriggers: () => triggers, pushTrigger: t => triggers.push(t) };

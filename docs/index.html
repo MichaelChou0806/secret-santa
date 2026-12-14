@@ -95,9 +95,11 @@
     const me = state.data.me;
     const unread = unreadOf(me.chats);
     app.innerHTML =
-      '<p class="center" style="margin:-6px 0 14px;font-weight:800">嗨，' + esc(me.name) + ' 👋</p>' +
+      '<p class="center" style="margin:-6px 0 14px;font-weight:800">嗨，' + esc(me.name) + ' 👋' +
+        '<button class="logout" id="logout">不是 ' + esc(me.name) + '？登出</button></p>' +
       '<div class="tabs">' + tabsHtml(unread) + '</div><div id="angelNotice"></div><div id="pane"></div>';
     app.querySelectorAll('.tab').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+    document.getElementById('logout').onclick = logout;
     if (state.tab === 'mission') renderMission(); else renderWishes();
     drawAngelNotice();
   }
@@ -131,6 +133,20 @@
     });
     return out;
   }
+  /*
+   * 登出：只清掉這個網站在這台裝置記住的專屬連結（跟 Google 帳號無關）。
+   * 公用電腦用完登出，下一個人打開就看不到你的任務和悄悄話。
+   */
+  function logout() {
+    if (state.dirty && !confirm('願望還沒存檔，確定要登出嗎？')) return;
+    if (!confirm('要在這台裝置登出嗎？之後要用信裡的專屬連結再打開。')) return;
+    Object.keys(localStorage).filter(k => k === TOKEN_KEY || k.startsWith('seen_')).forEach(k => localStorage.removeItem(k));
+    state = { tab: 'mission', wishes: [], dirty: false, data: null };
+    toast('已登出');
+    app.innerHTML = LOADING;
+    load();
+  }
+
   // 已讀記號按帳號分開（同一台裝置測多個人時才不會互相干擾）
   function seenKey(k) { return 'seen_' + k + '_' + String(token() || '').slice(0, 8); }
   function markSeen(k) {

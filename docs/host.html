@@ -25,6 +25,8 @@
     .ring { list-style: none; padding: 0; margin: 10px 0 0; }
     .ring .seed { font-size: 12px; color: var(--soft); background: var(--cream); border-radius: 8px; padding: 2px 6px; min-width: 44px; text-align: center; }
     .ring .arrow { color: var(--berry); font-weight: 800; }
+    .peek-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .peek-sum { color: var(--soft); font-weight: 700; font-size: 14px; }
     .warn { background: var(--berry-soft); color: var(--berry); border-radius: 12px; padding: 10px 12px; font-weight: 700; font-size: 14px; margin-top: 8px; }
     .act { display: grid; gap: 10px; margin-top: 10px; }
     .act p { margin: 2px 4px 0; }
@@ -88,12 +90,6 @@
           '<button class="btn line small" id="refresh">↻ 重新整理</button>' +
         '</div></div>' +
 
-      '<div class="card"><h2>🔒 誰送誰（只有你看得到）</h2>' +
-        '<p class="muted" style="margin:0">依 Seed 由小到大排，每人送給下一位，最後一位送給第一位。想調整就到試算表改 Seed，再按重新整理。</p>' +
-        ringHtml +
-        (s.newcomers && st !== '已開放' && s.newcomers < s.count ? '<button class="btn soft small" id="seedNew" style="margin-top:12px">替新加入的 ' + s.newcomers + ' 人加 Seed</button>' : '') +
-      '</div>' +
-
       peopleCard(s.people) +
 
       '<div class="card"><h2>動作</h2><div class="act">' +
@@ -110,17 +106,48 @@
         '<div class="act">' +
           '<button class="btn line block" data-op="reset">🔄 重來（保留名單）</button>' +
           '<button class="btn line block" data-op="resetAll">🧹 重來並清空名單</button>' +
-        '</div></div>';
+        '</div></div>' +
+
+      // 配對放在最下面、預設收起來，demo 投影時不會露出名字
+      '<div class="card"><h2>⚙️ 配對設定</h2>' +
+        '<div class="peek-bar"><span class="peek-sum">' + ringSummary(p) + '</span>' +
+          '<button class="btn soft small" id="peekBtn">👀 偷看一下</button></div>' +
+        '<div id="peekBody" hidden>' +
+          '<p class="muted" style="margin:10px 0 0">依 Seed 由小到大排，每人送給下一位，最後一位送給第一位。想調整就到試算表改 Seed，再按重新整理。20 秒後會自動收起來。</p>' +
+          ringHtml +
+        '</div>' +
+        (s.newcomers && st !== '已開放' && s.newcomers < s.count ? '<button class="btn soft small" id="seedNew" style="margin-top:12px">替新加入的 ' + s.newcomers + ' 人加 Seed</button>' : '') +
+      '</div>';
 
     app.querySelectorAll('[data-link]').forEach(b => b.onclick = () => {
       navigator.clipboard.writeText(b.dataset.link); toast('已複製 ' + b.dataset.name + ' 的專屬連結');
     });
     document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(s.links.url); toast('已複製'); };
     document.getElementById('refresh').onclick = refresh;
+    document.getElementById('peekBtn').onclick = () => setPeek(document.getElementById('peekBody').hidden);
     const sn = document.getElementById('seedNew');
     if (sn) sn.onclick = () => act('seedNew', sn);
     app.querySelectorAll('[data-op]').forEach(b => b.onclick = () => act(b.dataset.op, b));
   }
+
+  /* 收起來時只給一句摘要，不出現任何名字 */
+  function ringSummary(p) {
+    if (p.problems.length) return '⚠ 有 ' + p.problems.length + ' 件事要處理';
+    if (p.violations.length) return '⚠ 有 ' + p.violations.length + ' 組需要調整';
+    return p.ring.length + ' 人已排好 ✓';
+  }
+
+  /* 展開／收起配對；展開後 20 秒、切到別的分頁都會自動收回 */
+  let peekTimer = 0;
+  function setPeek(show) {
+    const body = document.getElementById('peekBody'), btn = document.getElementById('peekBtn');
+    clearTimeout(peekTimer);
+    if (!body) return;
+    body.hidden = !show;
+    btn.textContent = show ? '🙈 收起來' : '👀 偷看一下';
+    if (show) peekTimer = setTimeout(() => setPeek(false), 20000);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setPeek(false); });
 
   /* 每個人有沒有打開過自己的連結；沒開的可以複製連結用 LINE 私訊 */
   function peopleCard(list) {
